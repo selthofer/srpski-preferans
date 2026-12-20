@@ -378,24 +378,27 @@
           </div>
         </div>
 
-        <!-- Live Zero-Sum Balance (Лево Јован, Средина Ти, Десно Милан) -->
+        <!-- Live Total Standing (10 * B_i - твоје супе + противникове супе; мање = боље) -->
         <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-3">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-semibold text-slate-400 uppercase">Тренутни обрачун</span>
+            <span class="text-[11px] font-semibold text-slate-400 uppercase">Укупно стање (мање = боље)</span>
             <span class="text-[10px] text-slate-500">1 була = 10 супа</span>
           </div>
           <div class="grid grid-cols-3 gap-2 text-center">
             <div>
               <div class="text-[11px] text-slate-400">Јован</div>
-              <div id="sb-net-2" class="text-sm font-bold text-slate-200">0</div>
+              <div id="sb-net-2" class="text-sm font-bold text-slate-200">1000</div>
+              <div id="sb-net-bula-2" class="text-[10px] text-slate-500">100 б.</div>
             </div>
             <div>
               <div class="text-[11px] text-amber-300 font-semibold">Ти</div>
-              <div id="sb-net-0" class="text-sm font-bold text-slate-200">0</div>
+              <div id="sb-net-0" class="text-sm font-bold text-slate-200">1000</div>
+              <div id="sb-net-bula-0" class="text-[10px] text-slate-500">100 б.</div>
             </div>
             <div>
               <div class="text-[11px] text-slate-400">Милан</div>
-              <div id="sb-net-1" class="text-sm font-bold text-slate-200">0</div>
+              <div id="sb-net-1" class="text-sm font-bold text-slate-200">1000</div>
+              <div id="sb-net-bula-1" class="text-[10px] text-slate-500">100 б.</div>
             </div>
           </div>
         </div>
@@ -824,21 +827,27 @@
         return best.player;
       }
 
-      function computeNetScores() {
-        // Стандардна српска рачуница: 1 була = 10 супа (у односу на просек була за столом,
-        // а на крају партије кад је збир була 0 то је тачно -10 * B_i + твоје_супе - противникове_супе)
-        const avgBula = (match.bule[0] + match.bule[1] + match.bule[2]) / 3;
-        const R = [0, 0, 0];
+      function computeTotalSupe() {
+        // Аутентична српска рачуница без децимала:
+        // Укупно стање у супама = 10 * була - (супе које си ти написао) + (супе које су теби написали)
+        // Пример: була 110 и попио 50 супа = 1150 супа (115 була); була 100 и написао 30 супа = 970 супа (97 була).
+        const T = [0, 0, 0];
         for (let i = 0; i < 3; i++) {
-          let supeNet = 0;
+          let writtenByMe = 0;
+          let writtenOnMe = 0;
           for (let j = 0; j < 3; j++) {
             if (i === j) continue;
-            supeNet += (match.supe[i][j] - match.supe[j][i]);
+            writtenByMe += match.supe[i][j];
+            writtenOnMe += match.supe[j][i];
           }
-          const bulaPts = 10 * (avgBula - match.bule[i]);
-          R[i] = Math.round((bulaPts + supeNet) * 10) / 10;
+          T[i] = 10 * match.bule[i] - writtenByMe + writtenOnMe;
         }
-        return R;
+        return T;
+      }
+
+      function computeNetScores() {
+        // За коначни пласман (више = боље): негативно укупно стање (-10*B + твоје_супе - противникове_супе)
+        return computeTotalSupe().map(v => -v);
       }
 
       // =========================================================================
@@ -1428,8 +1437,8 @@
                 `).join('')}
               </div>
               <div class="mt-2 pt-1.5 border-t border-amber-400/20 text-[11px] text-slate-400 flex justify-between">
-                <span>Zero-sum провера (ΣR):</span>
-                <strong class="text-emerald-300">${R[0] + R[1] + R[2]}</strong>
+                <span>Завршни збир була:</span>
+                <strong class="text-emerald-300">${bulaSum}</strong>
               </div>
             </div>
           `;
@@ -2447,13 +2456,22 @@
         document.getElementById('supe-opponents-val').textContent =
           `Јован→Милан: ${match.supe[2][1]} | Милан→Јован: ${match.supe[1][2]}`;
 
-        // Net balance (exact 1 bula = 10 supe)
-        const R = computeNetScores();
+        // Total standing in supe & equivalent bule (lower = better, zero decimals)
+        const T = computeTotalSupe();
+        const minT = Math.min(...T);
+        const maxT = Math.max(...T);
         for (let i = 0; i < 3; i++) {
           const el = document.getElementById(`sb-net-${i}`);
-          const formatted = Number.isInteger(R[i]) ? String(R[i]) : R[i].toFixed(1);
-          el.textContent = `${R[i] > 0 ? '+' : ''}${formatted}`;
-          el.className = `text-sm font-bold ${R[i] > 0 ? 'text-emerald-400' : R[i] < 0 ? 'text-rose-400' : 'text-slate-200'}`;
+          const bulaEl = document.getElementById(`sb-net-bula-${i}`);
+          el.textContent = `${T[i]} супа`;
+          const bulaEq = T[i] / 10;
+          bulaEl.textContent = `${Number.isInteger(bulaEq) ? bulaEq : bulaEq.toFixed(1)} б.`;
+          let colorCls = 'text-slate-200';
+          if (minT !== maxT) {
+            if (T[i] === minT) colorCls = 'text-emerald-400';
+            else if (T[i] === maxT) colorCls = 'text-rose-400';
+          }
+          el.className = `text-sm font-bold ${colorCls}`;
         }
 
         // History rendering (Off / Summary / Detailed)
