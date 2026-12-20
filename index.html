@@ -276,6 +276,19 @@
 
           <!-- Odigravač Offer Controls (during play) -->
           <div id="offer-trigger-bar" class="hidden flex flex-wrap items-center justify-center gap-1.5"></div>
+
+          <!-- Inline Hand Summary / Match End Card (direct on main table — better on mobile!) -->
+          <div id="inline-summary-card" class="hidden w-full max-w-xl bg-slate-900/95 border border-amber-500/45 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <h3 id="summary-title" class="text-base sm:text-lg font-bold text-amber-300">Резултат руке</h3>
+              <span id="summary-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
+            </div>
+            <div id="summary-body" class="space-y-2.5 text-xs sm:text-sm text-slate-200 mb-3"></div>
+            <div id="summary-extra-actions" class="space-y-2 mb-2.5 hidden"></div>
+            <button id="btn-next-hand" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition shadow">
+              Следећа рука
+            </button>
+          </div>
         </div>
 
         <!-- Bottom Row: Human Player (P0 — Ти) -->
@@ -411,20 +424,7 @@
     </aside>
   </main>
 
-  <!-- Hand Summary / Match End Modal -->
-  <div id="modal-summary" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto custom-scroll">
-      <div class="flex items-center justify-between mb-3">
-        <h3 id="summary-title" class="text-lg font-bold text-amber-300">Резултат руке</h3>
-        <span id="summary-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
-      </div>
-      <div id="summary-body" class="space-y-3 text-sm text-slate-200 mb-4"></div>
-      <div id="summary-extra-actions" class="space-y-2 mb-3 hidden"></div>
-      <button id="btn-next-hand" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
-        Следећа рука
-      </button>
-    </div>
-  </div>
+
 
   <!-- Settings Modal -->
   <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
@@ -731,7 +731,7 @@
           offer: null // { type: 'ALL'|'NO_FALL'|'TRICKS', targetTricks?, openCards: bool, respondents: [], respIndex: 0 }
         };
         coachCache = { key: '', value: null };
-        hideModal('modal-summary');
+        document.getElementById('inline-summary-card').classList.add('hidden');
         renderAll();
         scheduleBotIfNeeded();
       }
@@ -2430,7 +2430,12 @@
           board.appendChild(wrap);
           return;
         }
-        if (hand.phase === 'PLAYING' || hand.phase === 'OFFER_RESPONSE' || hand.phase === 'DONE') {
+        if (hand.phase === 'DONE') {
+          board.classList.add('hidden');
+          return;
+        }
+        board.classList.remove('hidden');
+        if (hand.phase === 'PLAYING' || hand.phase === 'OFFER_RESPONSE') {
           const row = document.createElement('div');
           row.className = 'flex items-center justify-center gap-4 sm:gap-6 min-h-[115px]';
           if (hand.currentTrick.length === 0 && hand.phase === 'PLAYING') {
@@ -2789,7 +2794,9 @@
         b.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${positive ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40' : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'}`;
         document.getElementById('summary-body').innerHTML = bodyHtml;
         document.getElementById('btn-next-hand').textContent = btnLabel;
-        showModal('modal-summary');
+        const card = document.getElementById('inline-summary-card');
+        card.classList.remove('hidden');
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
 
       document.getElementById('btn-next-hand').addEventListener('click', () => {
