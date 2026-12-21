@@ -1934,25 +1934,96 @@
         }, delay);
       }
 
-      function botBid(p) {
+      // Truthful bidding helpers (истинита лицитација):
+      // A bot may only bid up to the base value of a suit/game it genuinely has strength to play.
+      function hasTruthfulSuitStrength(cards, suit) {
+        const sc = cards.filter(c => c.suit === suit);
+        const topHonors = sc.filter(c => c.rank === 'A' || c.rank === 'K' || c.rank === 'Q').length;
+        const anyHonors = sc.filter(c => c.rank === 'A' || c.rank === 'K' || c.rank === 'Q' || c.rank === 'J').length;
+        if (sc.length >= 5) return true;
+        if (sc.length === 4 && anyHonors >= 1) return true;
+        if (sc.length === 3 && topHonors >= 2) return true;
+        return false;
+      }
+
+      function hasTruthfulBetlShape(cards) {
+        const highAK = cards.filter(c => c.rank === 'A' || c.rank === 'K').length;
+        if (highAK > 1) return false;
+        for (const s of SUITS) {
+          const sc = cards.filter(c => c.suit === s).sort((a, b) => a.value - b.value);
+          if (sc.length === 1 && sc[0].value >= 11) return false; // bare J/Q/K/A
+          if (sc.length === 2 && sc[0].value >= 10) return false; // unprotected 10+ pair
+        }
+        return true;
+      }
+
+      function hasTruthfulSansShape(cards) {
+        const aces = cards.filter(c => c.rank === 'A').length;
+        const kings = cards.filter(c => c.rank === 'K').length;
+        let stoppedSuits = 0;
+        for (const s of SUITS) {
+          const sc = cards.filter(c => c.suit === s);
+          const hasA = sc.some(c => c.rank === 'A');
+          const hasK = sc.some(c => c.rank === 'K');
+          const hasQ = sc.some(c => c.rank === 'Q');
+          if (hasA || (hasK && sc.length >= 2) || (hasQ && sc.length >= 3)) stoppedSuits++;
+        }
+        return (aces >= 3 || (aces >= 2 && kings >= 2)) && stoppedSuits >= 3;
+      }
+
+      function computeBotBidPlan(p) {
+        if (!hand.botBidPlans) hand.botBidPlans = {};
+        if (hand.botBidPlans[p]) return hand.botBidPlans[p];
+
         const cards = hand.hands[p];
+        let maxBid = 0;
+        let canOpenAtTwo = false;
+        const truthfulGames = [];
+
+        for (const suit of SUITS) {
+          if (!hasTruthfulSuitStrength(cards, suit)) continue;
+          const sim = mcSimulateAsDeclarer(cards, suit, true, 36);
+          const baseVal = GAME_TYPES[suit].base;
+          if (sim.winProb >= 52) {
+            truthfulGames.push({ gameId: suit, baseVal, winProb: sim.winProb, avgTricks: sim.avgTricks });
+            if (baseVal > maxBid) maxBid = baseVal;
+          } else if (sim.winProb >= 46) {
+            canOpenAtTwo = true;
+          }
+        }
+
+        if (hasTruthfulBetlShape(cards)) {
+          const sim = mcSimulateAsDeclarer(cards, 'BETL', true, 40);
+          if (sim.winProb >= 62) {
+            truthfulGames.push({ gameId: 'BETL', baseVal: 6, winProb: sim.winProb, avgTricks: sim.avgTricks });
+            if (6 > maxBid) maxBid = 6;
+          }
+        }
+
+        if (hasTruthfulSansShape(cards)) {
+          const sim = mcSimulateAsDeclarer(cards, 'SANS', true, 40);
+          if (sim.winProb >= 62) {
+            truthfulGames.push({ gameId: 'SANS', baseVal: 7, winProb: sim.winProb, avgTricks: sim.avgTricks });
+            if (7 > maxBid) maxBid = 7;
+          }
+        }
+
+        const plan = { maxBid, canOpenAtTwo, truthfulGames };
+        hand.botBidPlans[p] = plan;
+        return plan;
+      }
+
+      function botBid(p) {
         if (hand.prijavaMode) {
           handleBidAction(p, 'PASS');
           return;
         }
-        const { suit, score } = bestSuitForBot(cards);
-        const suitVal = SUIT_META[suit].baseVal;
-        const aces = cards.filter(c => c.rank === 'A').length;
-
-        let maxBid = 0;
-        if (score >= 7.6) maxBid = Math.max(suitVal, 4);
-        else if (score >= 6.6) maxBid = Math.min(suitVal, 3);
-        else if (score >= 5.9) maxBid = 2;
-        if (aces >= 3 && score >= 8.2) maxBid = Math.max(maxBid, 5);
+        const plan = computeBotBidPlan(p);
+        let maxBid = plan.maxBid;
 
         const activeCount = [0, 1, 2].filter(i => !hand.passedBid[i]).length;
-        if (activeCount === 1 && hand.currentBid === 0 && score >= 5.4) {
-          maxBid = Math.max(maxBid, 2);
+        if (activeCount === 1 && hand.currentBid === 0 && maxBid === 0 && plan.canOpenAtTwo) {
+          maxBid = 2;
         }
 
         if (maxBid >= 2) {
@@ -1972,30 +2043,53 @@
       }
 
       function botIgraSuit(p) {
-        const { suit } = bestSuitForBot(hand.hands[p]);
+        const cards = hand.hands[p];
         const minOrder = hand.prijavaBestSuit ? SUIT_META[hand.prijavaBestSuit].order : 0;
-        if (SUIT_META[suit].order > minOrder) handleIgraSuitChoice(p, suit);
+        let chosen = null;
+        let bestScore = -1;
+        for (const s of SUITS) {
+          if (SUIT_META[s].order <= minOrder) continue;
+          if (!hasTruthfulSuitStrength(cards, s)) continue;
+          const sc = evaluateSuitStrength(cards, s);
+          if (sc > bestScore) { bestScore = sc; chosen = s; }
+        }
+        if (chosen) handleIgraSuitChoice(p, chosen);
         else handleIgraSuitChoice(p, 'WEAK');
       }
 
       function botTakeTalonAndDeclare(p) {
         const all12 = [...hand.hands[p], ...hand.talon];
-        const { suit } = bestSuitForBot(all12);
-        let chosenGame = suit;
-        if (GAME_TYPES[chosenGame].base < hand.currentBid) {
-          const validGames = GAME_LIST.filter(g => GAME_TYPES[g].base >= hand.currentBid);
-          let bestG = validGames[0];
-          let bestSc = -1;
-          for (const g of validGames) {
-            if (GAME_TYPES[g].trump) {
-              const sc = evaluateSuitStrength(all12, g);
-              if (sc > bestSc) { bestSc = sc; bestG = g; }
-            }
+        const validGames = GAME_LIST.filter(g => GAME_TYPES[g].base >= hand.currentBid);
+        let chosenGame = validGames[0];
+        let bestWinProb = -1;
+        let bestAvg = -1;
+
+        for (const g of validGames) {
+          if (GAME_TYPES[g].trump && !hasTruthfulSuitStrength(all12, g) && validGames.some(vg => GAME_TYPES[vg].trump && hasTruthfulSuitStrength(all12, vg))) {
+            continue;
           }
-          chosenGame = bestG;
+          const isBetl = g === 'BETL';
+          const trump = GAME_TYPES[g].trump;
+          const ranked = [...all12].sort((a, b) => {
+            if (isBetl) return b.value - a.value;
+            const aT = a.suit === trump ? 100 : 0;
+            const bT = b.suit === trump ? 100 : 0;
+            if (aT !== bT) return aT - bT;
+            return a.value - b.value;
+          });
+          const sim10 = ranked.slice(2);
+          const sim = mcSimulateAsDeclarer(sim10, g, false, 30);
+          if (sim.winProb > bestWinProb || (sim.winProb === bestWinProb && sim.avgTricks > bestAvg)) {
+            bestWinProb = sim.winProb;
+            bestAvg = sim.avgTricks;
+            chosenGame = g;
+          }
         }
+
+        const isBetl = chosenGame === 'BETL';
         const trump = GAME_TYPES[chosenGame].trump;
         const ranked = [...all12].sort((a, b) => {
+          if (isBetl) return b.value - a.value;
           const aT = a.suit === trump ? 100 : 0;
           const bT = b.suit === trump ? 100 : 0;
           if (aT !== bT) return aT - bT;
