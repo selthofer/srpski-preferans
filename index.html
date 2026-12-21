@@ -614,18 +614,64 @@
 
   <!-- Rules Quick Reference Modal (iPREF) -->
   <div id="modal-rules" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl max-h-[85vh] flex flex-col">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-bold text-amber-300">iPREF правила преферанса</h3>
+        <h3 class="text-base sm:text-lg font-bold text-amber-300">iPREF правила преферанса</h3>
         <button id="btn-close-rules" type="button" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
       </div>
-      <div class="overflow-y-auto custom-scroll space-y-2.5 text-xs sm:text-sm text-slate-300 pr-1">
-        <p><strong class="text-white">Лицитација (од. 5):</strong> Отвара се са 2 или <em>даље</em>. Без предности подиже се тачно за +1 или <em>даље</em>. Са предношћу каже се <em>моје</em> (иста вредност) или <em>даље</em> (никад не подиже). Максимална обична лицитација је 7.</p>
-        <p><strong class="text-white">Пријављене игре (од. 6):</strong> Само као прва реч играча: <em>игра</em>, <em>бетл</em> или <em>санс</em>. Вредности: Пик 3, Каро 4, Херц 5, Треф 6, Бетл 7, Санс 8. Јача пријава поништава слабију. Игра-пик не дозвољава контру.</p>
-        <p><strong class="text-white">Праћење, звање и контра (од. 8):</strong> Први противник (десно од одигравача) каже само <em>пратим</em> или <em>не пратим</em>. Постоје само <em>контра</em> (×2) и <em>реконтра</em> (×4). На контру играју сва тројица, а давалац контре сноси сву одговорност и пише све супе. Пик са талоном без отвореног рефеа игра се само на контру (иначе сви пишу рефе).</p>
-        <p><strong class="text-white">Рани крај и понуде (од. 9):</strong> Чим пратиоци заједно однесу <strong>5 штихова</strong> (или одигравач узме штих у Бетлу), рука одмах стаје. Одигравач може дати понуду (<em>носим све</em> / <em>немам пад</em> отвореним картама, или тактичких 2–4 штиха).</p>
-        <p><strong class="text-white">Рефе (од. 10):</strong> Не пише се док су ичије буле испод 0 (0 не смета). На рефеу се сви поени руке (буле и супе) дуплирају.</p>
-        <p><strong class="text-white">Рачунање (од. 12–15):</strong> <strong>v = (вредност + 1 за игру) × 2 × контра × рефе</strong>. Збир була никад не иде испод 0 (смањење и супе те руке се ограничавају). У Бетлу на пад сваки пратилац пише <strong>60</strong> (70 у игра-бетлу) × рефе (на контру давалац контре пише оба). Резултат: <strong>примљене супе − дате супе + 10 × буле</strong> (мање је боље).</p>
+      <div class="overflow-y-auto custom-scroll space-y-3 text-xs sm:text-sm text-slate-300 pr-1">
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Основе партије (од. 1–4)</div>
+          <p>Играју <strong>3 играча</strong> шпилом од <strong>32 карте</strong> (7, 8, 9, 10, J, Q, K, A; најслабија 7, најјача A). Сваки играч добија по <strong>10 карата</strong>, а <strong>2 карте</strong> иду у талон. Редослед играња је супротан казаљци на сату („надесно“), а делилац се после сваке руке помера надесно.</p>
+          <p>Почетне буле су исте за све (паран број, обично 100) и смањују се при пролазу, а повећавају при паду. Циљ је имати што мањи коначан резултат када збир була падне на <strong>0</strong>.</p>
+        </div>
+
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">Вредности игара и хијерархија (од. 5–6)</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-700 text-slate-400">
+                  <th class="py-1 pr-2">Игра / Адут</th>
+                  <th class="py-1 px-2 text-center">Са талоном</th>
+                  <th class="py-1 pl-2 text-center">Из руке (пријава)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80 text-slate-200">
+                <tr><td class="py-1 pr-2 font-semibold">Пик ♠</td><td class="py-1 px-2 text-center text-amber-300 font-bold">2</td><td class="py-1 pl-2 text-center">3</td></tr>
+                <tr><td class="py-1 pr-2 font-semibold text-rose-400">Каро ♦</td><td class="py-1 px-2 text-center text-amber-300 font-bold">3</td><td class="py-1 pl-2 text-center">4</td></tr>
+                <tr><td class="py-1 pr-2 font-semibold text-rose-400">Херц ♥</td><td class="py-1 px-2 text-center text-amber-300 font-bold">4</td><td class="py-1 pl-2 text-center">5</td></tr>
+                <tr><td class="py-1 pr-2 font-semibold">Треф ♣</td><td class="py-1 px-2 text-center text-amber-300 font-bold">5</td><td class="py-1 pl-2 text-center">6</td></tr>
+                <tr><td class="py-1 pr-2 font-semibold">Бетл (0 штихова)</td><td class="py-1 px-2 text-center text-amber-300 font-bold">6</td><td class="py-1 pl-2 text-center">7</td></tr>
+                <tr><td class="py-1 pr-2 font-semibold">Санс (без адута)</td><td class="py-1 px-2 text-center text-amber-300 font-bold">7</td><td class="py-1 pl-2 text-center">8</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-2 text-[11px] text-slate-400">У свакој адутској игри и Сансу одигравач мора да узме бар <strong>6 штихова</strong>. У Бетлу не сме да узме <strong>ниједан штих</strong>.</p>
+        </div>
+
+        <div class="space-y-2">
+          <p><strong class="text-white">Лицитација (од. 5):</strong> Отвара се са 2 или <em>даље</em>. Без предности подиже се тачно за +1 или <em>даље</em>. Са предношћу каже се <em>моје</em> (иста вредност) или <em>даље</em> (никад не подиже). Максимална обична лицитација је 7.</p>
+          <p><strong class="text-white">Пријављене игре (од. 6):</strong> Само као прва реч играча: <em>игра</em>, <em>бетл</em> или <em>санс</em>. Јача пријава поништава слабију. Игра-пик не дозвољава контру.</p>
+          <p><strong class="text-white">Праћење, звање и контра (од. 8):</strong> Први противник (десно од одигравача) каже само <em>пратим</em> или <em>не пратим</em>. Ако први не прати, други може <em>сам</em>, <em>зовем</em> или <em>контра</em>. Постоје само <em>контра</em> (×2) и <em>реконтра</em> (×4). На контру играју сва тројица, а давалац контре сноси сву одговорност и пише све супе. Пик са талоном без отвореног рефеа игра се само на контру (иначе сви пишу рефе).</p>
+          <p><strong class="text-white">Играње карте и рани крај (од. 9):</strong> Мора се одговорити на боју; ако је немаш, мораш да сечеш адутом. У Сансу први полази играч непосредно <strong>лево од одигравача</strong>. Чим пратиоци заједно однесу <strong>5 штихова</strong> (или одигравач узме штих у Бетлу), рука одмах стаје. Одигравач може дати понуду (<em>носим све</em> / <em>немам пад</em> отвореним картама, или тактичких 2–4 штиха).</p>
+          <p><strong class="text-white">Рефе (од. 10):</strong> Не пише се док су ичије буле испод 0 (0 не смета). На рефеу се сви поени руке (буле и супе) дуплирају.</p>
+          <p><strong class="text-white">Рачунање (од. 12–15):</strong> <strong>v = (вредност + 1 за игру) × 2 × контра × рефе</strong>. Сваки пратилац уписује супе на одигравача (осим на контру, где све пише давалац контре). Збир була никад не иде испод 0 (смањење и супе те руке се ограничавају). У Бетлу на пад сваки пратилац пише <strong>60</strong> (70 у игра-бетлу) × рефе (на контру давалац контре пише оба). Резултат: <strong>примљене супе − дате супе + 10 × буле</strong> (мање је боље).</p>
+        </div>
+
+        <div class="bg-indigo-950/50 border border-indigo-700/50 rounded-xl p-3 space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Кључна правила из iPREF Додатка</div>
+          <ul class="list-disc pl-4 space-y-1 text-[11px] sm:text-xs text-indigo-100/90">
+            <li><strong>Истинита лицитација:</strong> боја се лицитира само са бар 3 добре карте (мин. <code>A-J-x</code> или <code>K-Q-x</code>; <code>A-10-9</code> и <code>K-J-x</code> нису добре), односно <code>A-x-x-x-x</code> са 5 карата.</li>
+            <li><strong>Довољан резон за праћење:</strong> првом пратиоцу треба бар 2 резона (адутски штих или бочни <code>A</code> / <code>K-x</code>; 4+ карата = пола резона осим у Сансу или ако је купљена мања карта). Другом пратиоцу, кад први прати, треба 3 резона, 2 адутска штиха или 1 адут + <code>A</code> (у Сансу 2). Без адута: мин. 2 кратка кеца.</li>
+            <li><strong>Полази и сигнали:</strong> на Сансу, кад партнер зове или да контру без своје лицитације, полази се из <strong>трефа (♣)</strong> на Зовем, односно <strong>пика (♠)</strong> на Контру (највећом ако имаш &lt; 3 карте). Полази се у купљену боју из талона, враћа се боја контраша, а првим одбацивањем показује се своја јака боја.</li>
+          </ul>
+        </div>
+
+        <div class="pt-1 flex flex-wrap gap-3 text-[11px] text-amber-300/90" data-no-i18n="true">
+          <a href="https://www.ipref.com/pravila-preferansa.html" target="_blank" rel="noopener" class="underline hover:text-amber-200">iPREF: Pravila preferansa ↗</a>
+          <a href="https://www.ipref.com/pravila-sudjenja.html" target="_blank" rel="noopener" class="underline hover:text-amber-200">iPREF: Pravila suđenja (Dodatak) ↗</a>
+        </div>
       </div>
       <button id="btn-ok-rules" type="button" class="mt-4 w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition">
         Затвори
@@ -719,6 +765,53 @@
         beginnerMode: false,
         detailedHistory: false
       };
+
+      const STORAGE_KEYS = {
+        room: 'srpski_preferans_room_cfg',
+        display: 'srpski_preferans_display_cfg',
+        solo: 'srpski_preferans_solo_cfg', // isolated for future multiplayer rooms
+        sound: 'srpski_preferans_sound'
+      };
+
+      function savePreferences() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.room, JSON.stringify(roomConfig));
+          localStorage.setItem(STORAGE_KEYS.display, JSON.stringify(displayConfig));
+          localStorage.setItem(STORAGE_KEYS.solo, JSON.stringify(soloAssistConfig));
+          localStorage.setItem(STORAGE_KEYS.sound, soundEnabled ? '1' : '0');
+        } catch (e) {}
+      }
+
+      function loadPreferences() {
+        try {
+          const rRaw = localStorage.getItem(STORAGE_KEYS.room);
+          if (rRaw) {
+            const r = JSON.parse(rRaw);
+            if ([40, 60, 100, 120].includes(Number(r.startingBula))) roomConfig.startingBula = Number(r.startingBula);
+            if ([0, 1, 2, 3].includes(Number(r.refePerPlayer))) roomConfig.refePerPlayer = Number(r.refePerPlayer);
+          }
+          const dRaw = localStorage.getItem(STORAGE_KEYS.display);
+          if (dRaw) {
+            const d = JSON.parse(dRaw);
+            if (typeof d.showBidHistory === 'boolean') displayConfig.showBidHistory = d.showBidHistory;
+            if (typeof d.summaryHistoryEnabled === 'boolean') displayConfig.summaryHistoryEnabled = d.summaryHistoryEnabled;
+            if (['manual', '2000', '4000', '6000'].includes(String(d.talonDelayMode))) displayConfig.talonDelayMode = String(d.talonDelayMode);
+          }
+          const sRaw = localStorage.getItem(STORAGE_KEYS.solo);
+          if (sRaw) {
+            const s = JSON.parse(sRaw);
+            if (typeof s.beginnerMode === 'boolean') soloAssistConfig.beginnerMode = s.beginnerMode;
+            if (typeof s.detailedHistory === 'boolean') soloAssistConfig.detailedHistory = s.detailedHistory;
+          }
+          const sndRaw = localStorage.getItem(STORAGE_KEYS.sound);
+          if (sndRaw === '0' || sndRaw === '1') {
+            soundEnabled = sndRaw === '1';
+          }
+        } catch (e) {}
+        const sndBtn = document.getElementById('btn-sound');
+        if (sndBtn) sndBtn.textContent = soundEnabled ? '🔊' : '🔇';
+      }
+      loadPreferences();
 
       let match = null;
       let hand = null;
@@ -3601,6 +3694,7 @@
       document.getElementById('btn-sound').addEventListener('click', e => {
         soundEnabled = !soundEnabled;
         e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+        savePreferences();
       });
       document.getElementById('btn-toggle-score').addEventListener('click', () => {
         const ws = document.getElementById('workspace-grid');
@@ -3612,6 +3706,7 @@
       document.getElementById('btn-beginner-quick').addEventListener('click', () => {
         soloAssistConfig.beginnerMode = !soloAssistConfig.beginnerMode;
         coachCache = { key: '', value: null };
+        savePreferences();
         renderAll();
       });
       document.getElementById('btn-settings').addEventListener('click', () => {
@@ -3637,6 +3732,7 @@
         soloAssistConfig.beginnerMode = document.getElementById('cfg-beginner').checked;
         soloAssistConfig.detailedHistory = document.getElementById('cfg-detailed-history').checked;
         coachCache = { key: '', value: null };
+        savePreferences();
         hideModal('modal-settings');
         if (changed) initMatch();
         else renderAll();
@@ -3834,7 +3930,48 @@
         ['Збир була никад не иде испод 0 (смањење и супе те руке се ограничавају). У Бетлу на пад сваки пратилац пише', 'Sum of bule never goes below 0 (reduction and that hand’s supe are capped). On a Betl fall each defender writes'],
         ['(70 у игра-бетлу) × рефе (на контру давалац контре пише оба). Резултат:', '(70 in hand-Betl) × refe (on Kontra the Kontra giver writes both). Final score:'],
         ['примљене супе − дате супе + 10 × буле', 'supe received − supe given + 10 × bule'],
-        ['(мање је боље).', '(lower is better).']
+        ['(мање је боље).', '(lower is better).'],
+        ['Основе партије (од. 1–4)', 'Game Basics (Sec. 1–4)'],
+        ['Играју', 'Played by'],
+        ['3 играча', '3 players'],
+        ['шпилом од', 'with a'],
+        ['32 карте', '32-card deck'],
+        ['(7, 8, 9, 10, J, Q, K, A; најслабија 7, најјача A). Сваки играч добија по', '(7, 8, 9, 10, J, Q, K, A; 7 lowest, A highest). Each player gets'],
+        ['10 карата', '10 cards'],
+        [', а', ', and'],
+        ['2 карте', '2 cards'],
+        ['иду у талон. Редослед играња је супротан казаљци на сату („надесно“), а делилац се после сваке руке помера надесно.', 'go to the talon. Turn order is counter-clockwise (to the right), and the dealer rotates right after each hand.'],
+        ['Почетне буле су исте за све (паран број, обично 100) и смањују се при пролазу, а повећавају при паду. Циљ је имати што мањи коначан резултат када збир була падне на', 'Starting bule are equal for all (even number, usually 100), decrease when making a contract, and increase when set. Aim for the lowest final score when the bule sum reaches'],
+        ['Вредности игара и хијерархија (од. 5–6)', 'Contract Values & Ranking (Sec. 5–6)'],
+        ['Игра / Адут', 'Contract / Trump'],
+        ['Са талоном', 'With Talon'],
+        ['Из руке (пријава)', 'Hand Game (Declared)'],
+        ['Бетл (0 штихова)', 'Betl (0 tricks)'],
+        ['Санс (без адута)', 'Sans (no trump)'],
+        ['У свакој адутској игри и Сансу одигравач мора да узме бар', 'In every trump contract and Sans, declarer must win at least'],
+        ['6 штихова', '6 tricks'],
+        ['. У Бетлу не сме да узме', '. In Betl, declarer must win'],
+        ['ниједан штих', 'zero tricks'],
+        ['Ако први не прати, други може', 'If the first passes, the second may'],
+        ['Играње карте и рани крај (од. 9):', 'Card Play & Early End (Sec. 9):'],
+        ['Мора се одговорити на боју; ако је немаш, мораш да сечеш адутом. У Сансу први полази играч непосредно', 'You must follow suit; if void, you must ruff with a trump. In Sans, the first lead comes from the player immediately'],
+        ['лево од одигравача', 'to the left of declarer'],
+        ['Сваки пратилац уписује супе на одигравача (осим на контру, где све пише давалац контре).', 'Each defender writes supe on declarer (except on Kontra, where the Kontra giver writes all).'],
+        ['Кључна правила из iPREF Додатка', 'Key Rules from iPREF Addendum'],
+        ['Истинита лицитација:', 'Truthful bidding:'],
+        ['боја се лицитира само са бар 3 добре карте (мин.', 'bid a suit only with at least 3 strong cards (min.'],
+        ['нису добре), односно', 'are not valid), or'],
+        ['са 5 карата.', 'with 5 cards.'],
+        ['Довољан резон за праћење:', 'Valid rezon to follow:'],
+        ['првом пратиоцу треба бар 2 резона (адутски штих или бочни', '1st defender needs at least 2 rezoni (trump trick or side'],
+        ['; 4+ карата = пола резона осим у Сансу или ако је купљена мања карта). Другом пратиоцу, кад први прати, треба 3 резона, 2 адутска штиха или 1 адут +', '; 4+ cards = half rezon except in Sans or if declarer bought a smaller card). 2nd defender (when 1st follows) needs 3 rezoni, 2 trump tricks, or 1 trump +'],
+        ['(у Сансу 2). Без адута: мин. 2 кратка кеца.', '(2 in Sans). With no trumps: min. 2 short Aces.'],
+        ['Полази и сигнали:', 'Leads & signals:'],
+        ['на Сансу, кад партнер зове или да контру без своје лицитације, полази се из', 'in Sans, when partner invites or gives Kontra without bidding a suit, lead'],
+        ['трефа (♣)', 'Tref (♣)'],
+        ['на Зовем, односно', 'on Invite, or'],
+        ['пика (♠)', 'Pik (♠)'],
+        ['на Контру (највећом ако имаш < 3 карте). Полази се у купљену боју из талона, враћа се боја контраша, а првим одбацивањем показује се своја јака боја.', 'on Kontra (highest if < 3 cards). Lead a suit bought in the talon, return the Kontra giver’s led suit, and use your first discard to signal your strong suit.']
       ];
 
       function cirToEng(str) {
