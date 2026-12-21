@@ -2798,12 +2798,64 @@
             (b.winProb > a.winProb || (b.winProb === a.winProb && b.avgTricks > a.avgTricks)) ? b : a
           );
           const gBest = GAME_TYPES[best.gameId];
+          if (best.truthful && best.winProb >= 52) hand.coachPlannedGame = best.gameId;
           if (best.truthful && best.winProb >= 52 && canHold(0) && hand.currentBid <= gBest.base) {
             res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): имаш предност — кликни „Моје (${hand.currentBid})“.`, partnerNote: '', recommendedCardId: null };
           } else if (best.truthful && best.winProb >= 52 && canRaiseRegular(0) && nextRegularBidValue() <= gBest.base) {
             res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): лицитирај ${nextRegularBidValue()}. Правило: никад не прелази вредност боје коју стварно имаш.`, partnerNote: '', recommendedCardId: null };
           } else {
             res = { text: `Препорука: „Даље“. По правилу истините лицитације потребне су бар 3 добре карте у боји (мин. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата) — немој доводити саиграча у заблуду.`, partnerNote: '', recommendedCardId: null };
+          }
+        } else if (hand.phase === 'DISCARD' && hand.declarer === 0 && myCards.length === 12) {
+          const validGames = GAME_LIST.filter(id => GAME_TYPES[id].base >= hand.currentBid);
+          let bestOpt = null;
+          for (const gId of validGames) {
+            const kept10 = mcSmartDiscard(myCards, gId);
+            const keptIds = new Set(kept10.map(c => c.id));
+            const disc2 = myCards.filter(c => !keptIds.has(c.id));
+            const sim = mcSimulateAsDeclarer(kept10, gId, false, 36);
+            const isPlanned = hand.coachPlannedGame === gId;
+            // Slight tie-breaker (+2%) in favor of the game planned during bidding
+            const effProb = sim.winProb + (isPlanned ? 2 : 0);
+            if (!bestOpt || effProb > bestOpt.effProb || (effProb === bestOpt.effProb && sim.avgTricks > bestOpt.sim.avgTricks)) {
+              bestOpt = { gId, kept10, disc2, sim, effProb };
+            }
+          }
+          if (bestOpt) {
+            hand.coachPlannedGame = bestOpt.gId;
+            const gInfo = GAME_TYPES[bestOpt.gId];
+            const discText = bestOpt.disc2.map(c => `${c.rank}${SUIT_META[c.suit].symbol}`).join(' и ');
+            const why = bestOpt.gId === 'BETL'
+              ? 'у Бетлу избацујеш две најопасније високе карте'
+              : (gInfo.trump
+                ? 'чуваш адуте и кечеве, а чистиш слабе/кратке споредне боје да би могао да сечеш'
+                : 'чуваш високе карте и дуге боје за Санс');
+            res = {
+              text: `Одбацивање за ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%): избаци ${discText} (означене зелено) — ${why}.`,
+              partnerNote: '',
+              recommendedCardId: null,
+              recommendedCardIds: bestOpt.disc2.map(c => c.id)
+            };
+          }
+        } else if (hand.phase === 'DECLARE' && hand.declarer === 0) {
+          const minBase = hand.isHandGame ? Math.max(hand.currentBid, 2) : hand.currentBid;
+          const validGames = GAME_LIST.filter(id => GAME_TYPES[id].base >= minBase && !(hand.isHandGame && (id === 'BETL' || id === 'SANS')));
+          let bestOpt = null;
+          for (const gId of validGames) {
+            const sim = mcSimulateAsDeclarer(myCards, gId, false, 40);
+            const isPlanned = hand.coachPlannedGame === gId;
+            const effProb = sim.winProb + (isPlanned ? 2 : 0);
+            if (!bestOpt || effProb > bestOpt.effProb || (effProb === bestOpt.effProb && sim.avgTricks > bestOpt.sim.avgTricks)) {
+              bestOpt = { gId, sim, effProb };
+            }
+          }
+          if (bestOpt) {
+            const gInfo = GAME_TYPES[bestOpt.gId];
+            res = {
+              text: `Објава игре: препорука је ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., процена пролаза ${bestOpt.sim.winProb}%).`,
+              partnerNote: '',
+              recommendedCardId: null
+            };
           }
         } else if (hand.phase === 'FOLLOW_STATEMENTS' && hand.turn === 0) {
           const firstFollowed = hand.callIndex === 1 && hand.following[hand.callOrder[0]];
@@ -3322,7 +3374,9 @@
         const isDiscard = hand.phase === 'DISCARD' && hand.declarer === 0;
         const isPlayTurn = hand.phase === 'PLAYING' && hand.turn === 0 && !hand.trickResolving;
         const advice = getBeginnerAdvice();
-        const coachRecId = advice ? advice.recommendedCardId : null;
+        const coachRecIds = new Set();
+        if (advice && advice.recommendedCardId) coachRecIds.add(advice.recommendedCardId);
+        if (advice && Array.isArray(advice.recommendedCardIds)) advice.recommendedCardIds.forEach(id => coachRecIds.add(id));
 
         let legalIds = new Set();
         let moveReason = '';
@@ -3371,7 +3425,7 @@
               };
             }
           }
-          const coachRec = Boolean(coachRecId && card.id === coachRecId && !disabled && !selected);
+          const coachRec = Boolean(coachRecIds.has(card.id) && !disabled && !selected);
           container.appendChild(createCardEl(card, { clickable, disabled, selected, coachRec, onClick }));
         });
       }
