@@ -272,6 +272,9 @@
       <button id="btn-rules" type="button" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
         Правила
       </button>
+      <button id="btn-stats" type="button" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
+        Статистика
+      </button>
       <button id="btn-settings" type="button" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
         Подешавања
       </button>
@@ -620,6 +623,32 @@
     </div>
   </div>
 
+  <!-- Statistics & Match Archive Modal -->
+  <div id="modal-stats" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base sm:text-lg font-bold text-amber-300">Статистика и архива партија</h3>
+        <button id="btn-close-stats" type="button" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+      <div id="stats-content" class="overflow-y-auto custom-scroll space-y-3 text-xs sm:text-sm text-slate-300 pr-1 flex-1"></div>
+      <div class="mt-4 pt-3 border-t border-slate-800 flex flex-wrap gap-2">
+        <button id="btn-export-stats" type="button" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs transition">
+          Извези JSON
+        </button>
+        <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition cursor-pointer">
+          Увези JSON
+          <input id="input-import-stats" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btn-clear-stats" type="button" class="px-3 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-semibold text-xs transition">
+          Обриши статистику
+        </button>
+        <button id="btn-ok-stats" type="button" class="ml-auto px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+          Затвори
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Rules Quick Reference Modal (iPREF) -->
   <div id="modal-rules" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[88vh] flex flex-col">
@@ -778,8 +807,224 @@
         room: 'srpski_preferans_room_cfg',
         display: 'srpski_preferans_display_cfg',
         solo: 'srpski_preferans_solo_cfg', // isolated for future multiplayer rooms
-        sound: 'srpski_preferans_sound'
+        sound: 'srpski_preferans_sound',
+        activeMatch: 'srpski_preferans_active_match',
+        stats: 'srpski_preferans_stats'
       };
+
+      const MAX_ARCHIVED_MATCHES = 500;
+      let statsData = loadStats();
+
+      function defaultStats() {
+        return {
+          version: 1,
+          matches: [],
+          handStats: {
+            declPlayed: 0,
+            declWon: 0,
+            kontrasGiven: 0,
+            kontrasWon: 0,
+            byGame: {
+              PIK: { played: 0, won: 0 },
+              KARO: { played: 0, won: 0 },
+              HERC: { played: 0, won: 0 },
+              TREF: { played: 0, won: 0 },
+              BETL: { played: 0, won: 0 },
+              SANS: { played: 0, won: 0 }
+            }
+          }
+        };
+      }
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.stats);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.matches) && parsed.handStats) {
+              const base = defaultStats();
+              base.matches = parsed.matches;
+              base.handStats = {
+                ...base.handStats,
+                ...parsed.handStats,
+                byGame: { ...base.handStats.byGame, ...(parsed.handStats.byGame || {}) }
+              };
+              return base;
+            }
+          }
+        } catch (e) {}
+        return defaultStats();
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.stats, JSON.stringify(statsData));
+        } catch (e) {}
+      }
+
+      function saveActiveMatchState() {
+        if (!match || !hand) return;
+        try {
+          const payload = {
+            version: 1,
+            savedAt: Date.now(),
+            match,
+            hand: {
+              ...hand,
+              playedCardIds: hand.playedCardIds ? Array.from(hand.playedCardIds) : []
+            },
+            selectedDiscardIds: Array.from(selectedDiscardIds),
+            lastHandOdlazak
+          };
+          localStorage.setItem(STORAGE_KEYS.activeMatch, JSON.stringify(payload));
+        } catch (e) {}
+      }
+
+      function clearActiveMatchState() {
+        try { localStorage.removeItem(STORAGE_KEYS.activeMatch); } catch (e) {}
+      }
+
+      function loadActiveMatchState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.activeMatch);
+          if (!raw) return false;
+          const p = JSON.parse(raw);
+          if (!p || !p.match || !p.hand || !Array.isArray(p.hand.hands) || p.hand.hands.length !== 3) return false;
+          match = p.match;
+          hand = p.hand;
+          hand.playedCardIds = new Set(Array.isArray(p.hand.playedCardIds) ? p.hand.playedCardIds : []);
+          selectedDiscardIds = new Set(Array.isArray(p.selectedDiscardIds) ? p.selectedDiscardIds : []);
+          lastHandOdlazak = p.lastHandOdlazak || null;
+          hand.trickResolving = false;
+          coachCache = { key: '', value: null };
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function recordFinishedHandStats(decl, gameType, declPassed, kontraFactor, kontraGiver) {
+        const hs = statsData.handStats;
+        if (decl === 0 && hs.byGame[gameType]) {
+          hs.declPlayed += 1;
+          if (declPassed) hs.declWon += 1;
+          hs.byGame[gameType].played += 1;
+          if (declPassed) hs.byGame[gameType].won += 1;
+        }
+        if (kontraFactor > 1 && kontraGiver === 0) {
+          hs.kontrasGiven += 1;
+          if (!declPassed) hs.kontrasWon += 1;
+        }
+        saveStats();
+      }
+
+      function archiveCompletedMatch(R, ranked) {
+        if (!match || match._archived) return;
+        match._archived = true;
+        const yourPlace = ranked.indexOf(0) + 1;
+        const entry = {
+          id: `${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          date: new Date().toLocaleDateString('sr-RS'),
+          startingBula: match.startingBula || roomConfig.startingBula,
+          refePerPlayer: match.refePerPlayer !== undefined ? match.refePerPlayer : roomConfig.refePerPlayer,
+          handsCount: match.handNumber,
+          scores: [...R],
+          bule: [...match.bule],
+          winner: ranked[0],
+          yourPlace
+        };
+        statsData.matches.unshift(entry);
+        if (statsData.matches.length > MAX_ARCHIVED_MATCHES) {
+          statsData.matches = statsData.matches.slice(0, MAX_ARCHIVED_MATCHES);
+        }
+        saveStats();
+      }
+
+      function renderStatsModal() {
+        const container = document.getElementById('stats-content');
+        if (!container) return;
+        const ms = statsData.matches;
+        const total = ms.length;
+        const wins = ms.filter(m => m.yourPlace === 1).length;
+        const p2 = ms.filter(m => m.yourPlace === 2).length;
+        const p3 = ms.filter(m => m.yourPlace === 3).length;
+        const yourScores = ms.map(m => m.scores[0]);
+        const bestScore = yourScores.length ? Math.min(...yourScores) : null;
+        const avgScore = yourScores.length ? Math.round(yourScores.reduce((a, b) => a + b, 0) / yourScores.length) : null;
+        const hs = statsData.handStats;
+        const declPct = hs.declPlayed > 0 ? Math.round((hs.declWon / hs.declPlayed) * 100) : 0;
+        const kPct = hs.kontrasGiven > 0 ? Math.round((hs.kontrasWon / hs.kontrasGiven) * 100) : 0;
+
+        const gameRows = GAME_LIST.map(id => {
+          const g = hs.byGame[id] || { played: 0, won: 0 };
+          const pct = g.played > 0 ? Math.round((g.won / g.played) * 100) : 0;
+          return `<tr><td class="py-1 pr-2 font-semibold">${GAME_TYPES[id].name}</td><td class="py-1 px-2 text-center">${g.played}</td><td class="py-1 px-2 text-center text-emerald-400">${g.won}</td><td class="py-1 pl-2 text-right">${g.played > 0 ? pct + '%' : '—'}</td></tr>`;
+        }).join('');
+
+        const archiveRows = ms.length === 0
+          ? `<p class="text-slate-500 italic text-xs">Још нема завршених партија у архиви.</p>`
+          : ms.slice(0, 100).map(m => {
+              const placeBadge = m.yourPlace === 1
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                : m.yourPlace === 2
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                  : 'bg-rose-500/20 text-rose-300 border-rose-400/40';
+              return `<div class="bg-slate-950/75 border border-slate-800 rounded-lg px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <span class="font-bold text-white">${m.date}</span>
+                  <span class="text-slate-400 ml-1.5">${m.handsCount} р. • Була ${m.startingBula}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-300">Ти: <strong class="${m.scores[0] <= 0 ? 'text-emerald-400' : 'text-rose-400'}">${m.scores[0]}</strong> · Јован: ${m.scores[2]} · Милан: ${m.scores[1]}</span>
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${placeBadge}">${m.yourPlace}.</span>
+                </div>
+              </div>`;
+            }).join('');
+
+        container.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] text-slate-400 uppercase">Партије</div>
+              <div class="text-lg font-extrabold text-white">${total}</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] text-slate-400 uppercase">Победе (1.)</div>
+              <div class="text-lg font-extrabold text-emerald-400">${wins}</div>
+              <div class="text-[10px] text-slate-500">2.: ${p2} · 3.: ${p3}</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] text-slate-400 uppercase">Најбољи рез.</div>
+              <div class="text-lg font-extrabold text-amber-300">${bestScore !== null ? bestScore : '—'}</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] text-slate-400 uppercase">Просечан рез.</div>
+              <div class="text-lg font-extrabold text-slate-200">${avgScore !== null ? avgScore : '—'}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5">Као одигравач (ти)</div>
+              <div class="text-xs text-slate-300 mb-2">Одиграо: <strong>${hs.declPlayed}</strong> · Прошао: <strong class="text-emerald-400">${hs.declWon}</strong> (${declPct}%)</div>
+              <table class="w-full text-xs text-slate-300">
+                <thead><tr class="border-b border-slate-800 text-slate-500"><th class="py-1 pr-2 text-left">Игра</th><th class="py-1 px-2 text-center">Руке</th><th class="py-1 px-2 text-center">Прош.</th><th class="py-1 pl-2 text-right">%</th></tr></thead>
+                <tbody class="divide-y divide-slate-800/70">${gameRows}</tbody>
+              </table>
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex flex-col justify-center gap-2">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-rose-300">Контре (ти)</div>
+              <div class="text-sm text-slate-200">Дате контре: <strong>${hs.kontrasGiven}</strong></div>
+              <div class="text-sm text-slate-200">Успешне контре: <strong class="text-emerald-400">${hs.kontrasWon}</strong> (${hs.kontrasGiven > 0 ? kPct + '%' : '—'})</div>
+              <div class="text-[11px] text-slate-500 mt-1">Текућа партија се аутоматски чува и наставља после рестарта.</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Архива завршених партија (${total})</div>
+            <div class="space-y-1.5 max-h-[220px] overflow-y-auto custom-scroll pr-1">${archiveRows}</div>
+          </div>
+        `;
+      }
 
       function savePreferences() {
         try {
@@ -859,8 +1104,12 @@
 
       function initMatch() {
         clearBotTimer();
+        clearActiveMatchState();
         lastHandOdlazak = null;
         match = {
+          startingBula: roomConfig.startingBula,
+          refePerPlayer: roomConfig.refePerPlayer,
+          _archived: false,
           handNumber: 0,
           dealer: Math.floor(Math.random() * 3),
           bule: [roomConfig.startingBula, roomConfig.startingBula, roomConfig.startingBula],
@@ -1952,6 +2201,7 @@
           trickLog: hand.trickLog.map(t => ({ ...t }))
         });
 
+        recordFinishedHandStats(decl, hand.gameType, declPassed, kontraFactor, hand.kontraGiver);
         if ((decl === 0 && declPassed) || (decl !== 0 && !declPassed)) sfx.win();
         else sfx.fail();
 
@@ -2008,6 +2258,7 @@
           match.over = true;
           const R = computeIprefResults();
           const ranked = rankPlayersIpref(R);
+          archiveCompletedMatch(R, ranked);
           const finalHtml = `
             ${handHtml}
             <div class="mt-3 bg-amber-500/10 border border-amber-400/40 rounded-xl p-3">
@@ -3280,6 +3531,7 @@
         renderOfferTriggerBar();
         renderHumanHand();
         renderScoreboard();
+        saveActiveMatchState();
         applyLanguageToDOM();
       }
 
@@ -3759,6 +4011,44 @@
       document.getElementById('btn-rules').addEventListener('click', () => showModal('modal-rules'));
       document.getElementById('btn-close-rules').addEventListener('click', () => hideModal('modal-rules'));
       document.getElementById('btn-ok-rules').addEventListener('click', () => hideModal('modal-rules'));
+      document.getElementById('btn-stats').addEventListener('click', () => { renderStatsModal(); showModal('modal-stats'); });
+      document.getElementById('btn-close-stats').addEventListener('click', () => hideModal('modal-stats'));
+      document.getElementById('btn-ok-stats').addEventListener('click', () => hideModal('modal-stats'));
+      document.getElementById('btn-export-stats').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(statsData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'srpski_preferans_statistika.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      document.getElementById('input-import-stats').addEventListener('change', (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (parsed && Array.isArray(parsed.matches) && parsed.handStats) {
+              statsData = parsed;
+              saveStats();
+              renderStatsModal();
+              applyLanguageToDOM();
+            }
+          } catch (e) {}
+          ev.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+      document.getElementById('btn-clear-stats').addEventListener('click', () => {
+        statsData = defaultStats();
+        saveStats();
+        renderStatsModal();
+        applyLanguageToDOM();
+      });
 
 
       // =========================================================================
@@ -3804,6 +4094,19 @@
         'Српски Преферанс': 'Serbian Preferans',
         'Табла': 'Scoreboard',
         'Правила': 'Rules',
+        'Статистика': 'Stats',
+        'Статистика и архива партија': 'Statistics & Match Archive',
+        'Извези JSON': 'Export JSON',
+        'Увези JSON': 'Import JSON',
+        'Обриши статистику': 'Clear Stats',
+        'Партије': 'Matches',
+        'Победе (1.)': 'Wins (1st)',
+        'Најбољи рез.': 'Best Score',
+        'Просечан рез.': 'Avg Score',
+        'Као одигравач (ти)': 'As Declarer (You)',
+        'Контре (ти)': 'Kontras (You)',
+        'Још нема завршених партија у архиви.': 'No finished matches archived yet.',
+        'Текућа партија се аутоматски чува и наставља после рестарта.': 'Current match is auto-saved and resumes after restart.',
         'Подешавања': 'Settings',
         'Звук': 'Sound',
         'Нова партија': 'New Match',
@@ -4222,7 +4525,15 @@
       });
       updateLangButtons();
 
-      window.addEventListener('load', () => { initMatch(); applyLanguageToDOM(); });
+      window.addEventListener('load', () => {
+        if (loadActiveMatchState()) {
+          renderAll();
+          if (hand && hand.phase !== 'DONE') scheduleBotIfNeeded();
+        } else {
+          initMatch();
+        }
+        applyLanguageToDOM();
+      });
     })();
   </script>
 </body>
