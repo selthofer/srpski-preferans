@@ -1147,7 +1147,7 @@
       function handleAllPassRefe() {
         hand.phase = 'DONE';
         const res = tryWriteRefeAll();
-        match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: res.written, refeReason: res.reason });
+        match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: res.written, refeReason: res.reason, bidHistory: hand.bidHistory.map(b => ({ ...b })), talonCards: [], isHandGame: false });
         const msg = res.written
           ? 'Сви играчи су рекли „Даље“. Свакоме је уписан по 1 рефе.'
           : `Сви играчи су рекли „Даље“. Рефе није уписан (${res.reason}).`;
@@ -1415,7 +1415,7 @@
         const res = tryWriteRefeAll();
         if (res.written) {
           hand.phase = 'DONE';
-          match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: true, refeReason: 'Пик без контре' });
+          match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: true, refeReason: 'Пик без контре', bidHistory: hand.bidHistory.map(b => ({ ...b })), talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [], isHandGame: hand.isHandGame });
           showSummaryModal(
             'Пик са талоном без контре',
             'РЕФЕ',
@@ -1683,6 +1683,9 @@
           kontraGiver: null,
           tricksWon: [0, 0, 0],
           declPassed: true,
+          bidHistory: hand.bidHistory.map(b => ({ ...b })),
+          talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [],
+          isHandGame: hand.isHandGame,
           trickLog: []
         });
         lastHandOdlazak = null;
@@ -1837,6 +1840,9 @@
           kontraGiver: hand.kontraGiver,
           tricksWon: [...hand.tricksWon],
           declPassed,
+          bidHistory: hand.bidHistory.map(b => ({ ...b })),
+          talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [],
+          isHandGame: hand.isHandGame,
           trickLog: hand.trickLog.map(t => ({ ...t }))
         });
 
@@ -2608,28 +2614,82 @@
         return { gameId, avgTricks: +(totalTricks / trials).toFixed(1), winProb: Math.round((wins / trials) * 100) };
       }
 
+      function mcSmartDiscard(decl12, gameId) {
+        const trump = GAME_TYPES[gameId].trump;
+        const isBetl = gameId === 'BETL';
+        if (isBetl) {
+          return [...decl12].sort((a, b) => b.value - a.value).slice(2);
+        }
+        // In trump/sans: prefer discarding low cards from short weak non-trump suits (creating voids for ruffing)
+        const suitCounts = {};
+        for (const s of SUITS) suitCounts[s] = decl12.filter(c => c.suit === s).length;
+        const scored = decl12.map(c => {
+          let keepScore = c.value;
+          if (c.suit === trump) keepScore += 100;
+          if (c.rank === 'A') keepScore += 40;
+          if (c.rank === 'K' && suitCounts[c.suit] >= 2) keepScore += 18;
+          // Prefer voiding 1-2 card weak non-trump suits in trump games
+          if (trump && c.suit !== trump && suitCounts[c.suit] <= 2 && c.value <= 4) keepScore -= 6;
+          return { c, keepScore };
+        });
+        scored.sort((a, b) => a.keepScore - b.keepScore);
+        return scored.slice(2).map(x => x.c);
+      }
+
+      function isRealisticDeclarerHand(decl10, gameId, relaxed = false) {
+        const trump = GAME_TYPES[gameId].trump;
+        if (gameId === 'BETL') return relaxed ? true : hasTruthfulBetlShape(decl10);
+        if (gameId === 'SANS') return relaxed ? decl10.filter(c => c.rank === 'A').length >= 2 : hasTruthfulSansShape(decl10);
+        const tr = decl10.filter(c => c.suit === trump);
+        if (relaxed) return tr.length >= 2;
+        if (!hasTruthfulSuitStrength(decl10, trump)) return false;
+        const sideAK = decl10.filter(c => c.suit !== trump && (c.rank === 'A' || c.rank === 'K')).length;
+        return (tr.length >= 4 || (tr.length === 3 && sideAK >= 2)) && evaluateSuitStrength(decl10, trump) >= 6.4;
+      }
+
       function mcSimulateAsDefender(myCards10, gameId, trials = 65, mySeat = 0) {
         const trump = GAME_TYPES[gameId].trump;
         const isBetl = gameId === 'BETL';
         const myIds = new Set(myCards10.map(c => c.id));
-        const unseen = mcFullDeck().filter(c => !myIds.has(c.id));
+        const knownTalon = (hand && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length === 2)
+          ? hand.originalTalon.filter(c => !myIds.has(c.id))
+          : [];
+        const knownTalonIds = new Set(knownTalon.map(c => c.id));
+        const unseen = mcFullDeck().filter(c => !myIds.has(c.id) && !knownTalonIds.has(c.id));
         let myTotal = 0, myPass2 = 0, defBreak5 = 0, def4 = 0;
 
         const declSeat = hand ? hand.declarer : 2;
         const realLeader = gameId === 'SANS' ? ((declSeat + 2) % 3) : (hand ? hand.forehand : 0);
         const simInitialLeader = (realLeader === mySeat) ? 0 : (realLeader === declSeat ? 2 : 1);
 
-        for (let t = 0; t < trials; t++) {
+        // Conditioned rejection sampling: simulate ONLY realistic declarer hands for the declared contract!
+        const sampledDeals = [];
+        const maxAttempts = trials * 14;
+        for (let a = 0; a < maxAttempts && sampledDeals.length < trials; a++) {
           const pool = mcShuffle([...unseen]);
-          const decl12 = pool.slice(0, 12);
-          decl12.sort((a, b) => {
-            if (isBetl) return b.value - a.value;
-            const aT = a.suit === trump ? 100 : 0;
-            const bT = b.suit === trump ? 100 : 0;
-            if (aT !== bT) return aT - bT;
-            return a.value - b.value;
-          });
-          const hands = [[...myCards10], pool.slice(12, 22), decl12.slice(2)];
+          let decl10, otherDef10;
+          if (knownTalon.length === 2) {
+            const decl12 = [...pool.slice(0, 10), ...knownTalon];
+            decl10 = mcSmartDiscard(decl12, gameId);
+            otherDef10 = pool.slice(10, 20);
+          } else if (hand && hand.isHandGame) {
+            decl10 = pool.slice(0, 10);
+            otherDef10 = pool.slice(10, 20);
+          } else {
+            const decl12 = pool.slice(0, 12);
+            decl10 = mcSmartDiscard(decl12, gameId);
+            otherDef10 = pool.slice(12, 22);
+          }
+          const relaxed = a > trials * 9;
+          if (isRealisticDeclarerHand(decl10, gameId, relaxed) || a > trials * 12) {
+            sampledDeals.push([decl10, otherDef10]);
+          }
+        }
+
+        const effectiveTrials = Math.max(1, sampledDeals.length);
+        for (let t = 0; t < sampledDeals.length; t++) {
+          const [decl10, otherDef10] = sampledDeals[t];
+          const hands = [[...myCards10], [...otherDef10], [...decl10]];
           let leader = simInitialLeader;
           let tMy = 0, tDecl = 0;
           for (let k = 0; k < 10; k++) {
@@ -2650,10 +2710,10 @@
           if (isBetl ? tDecl >= 1 : (10 - tDecl >= 5)) defBreak5++;
         }
         return {
-          avgMyTricks: +(myTotal / trials).toFixed(1),
-          probTwoTricks: Math.round((myPass2 / trials) * 100),
-          probFourCombined: Math.round((def4 / trials) * 100),
-          probBreak: Math.round((defBreak5 / trials) * 100)
+          avgMyTricks: +(myTotal / effectiveTrials).toFixed(1),
+          probTwoTricks: Math.round((myPass2 / effectiveTrials) * 100),
+          probFourCombined: Math.round((def4 / effectiveTrials) * 100),
+          probBreak: Math.round((defBreak5 / effectiveTrials) * 100)
         };
       }
 
@@ -3008,7 +3068,7 @@
         const bidList = document.getElementById('bid-history-list');
         const showBidPhases = ['BIDDING', 'IGRA_SUIT', 'TALON_REVEAL', 'DISCARD', 'DECLARE', 'FOLLOW_STATEMENTS', 'KONTRA_ROUND', 'REKONTRA_DECISION'];
         if (displayConfig.showBidHistory && hand.bidHistory.length > 0 && showBidPhases.includes(hand.phase)) {
-          bidList.innerHTML = hand.bidHistory.map((b, idx) => {
+          let bidHtml = hand.bidHistory.map((b, idx) => {
             const cls = b.type === 'pass'
               ? 'bg-slate-800/90 text-slate-400 border-slate-700'
               : b.type === 'hold'
@@ -3016,6 +3076,14 @@
                 : 'bg-amber-500/15 text-amber-200 border-amber-400/40';
             return `${idx > 0 ? '<span class="text-slate-600">→</span>' : ''}<span class="px-2 py-0.5 rounded-full border ${cls}"><strong>${PLAYERS[b.player]}:</strong> ${b.text}</span>`;
           }).join('');
+          if (hand.talonRevealed && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0) {
+            const talonBadges = hand.originalTalon.map(c => {
+              const m = SUIT_META[c.suit];
+              return `<span class="mini-card ${m.color}">${c.rank}${m.symbol}</span>`;
+            }).join(' ');
+            bidHtml += `<span class="text-slate-600">→</span><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-200 border-amber-400/40"><strong>Талон:</strong> ${talonBadges}</span>`;
+          }
+          bidList.innerHTML = bidHtml;
           bidBox.classList.remove('hidden');
         } else {
           bidBox.classList.add('hidden');
@@ -3376,9 +3444,30 @@
         }
 
         logEl.innerHTML = match.history.map(item => {
+          const fmtBidAndTalon = () => {
+            if (!soloAssistConfig.detailedHistory) return '';
+            const parts = [];
+            if (item.bidHistory && item.bidHistory.length > 0) {
+              const bidsStr = item.bidHistory.map(b => `<span class="text-slate-200"><strong>${PLAYERS[b.player]}:</strong> ${b.text}</span>`).join(' <span class="text-slate-600">→</span> ');
+              parts.push(`<div class="bg-slate-900/70 rounded px-2 py-1 text-[11px] leading-snug"><span class="text-slate-400 font-semibold">Лицитација:</span> ${bidsStr}</div>`);
+            }
+            if (item.talonCards && item.talonCards.length > 0) {
+              const tStr = item.talonCards.map(c => {
+                const m = SUIT_META[c.suit];
+                return `<span class="mini-card ${m.color}">${c.rank}${m.symbol}</span>`;
+              }).join(' ');
+              parts.push(`<div class="bg-slate-900/70 rounded px-2 py-1 text-[11px] flex items-center gap-1.5 flex-wrap"><span class="text-amber-300 font-semibold">Талон:</span> ${tStr}</div>`);
+            } else if (item.isHandGame) {
+              parts.push(`<div class="bg-slate-900/70 rounded px-2 py-1 text-[11px] text-slate-400"><span class="text-amber-300 font-semibold">Талон:</span> Игра из руке (није отваран)</div>`);
+            }
+            return parts.join('');
+          };
+
           if (item.allPass) {
-            return `<div class="bg-slate-950/60 border border-slate-800/80 rounded-lg px-2.5 py-2">
+            const extra = fmtBidAndTalon();
+            return `<div class="bg-slate-950/60 border border-slate-800/80 rounded-lg px-2.5 py-2 space-y-1">
               <div class="font-semibold text-amber-200">Рука #${item.handNumber} — ${item.refeReason || 'Сви даље'} ${item.refeWritten ? '(+1 Рефе)' : ''}</div>
+              ${extra ? `<div class="mt-1.5 pt-1.5 border-t border-slate-800/90 space-y-1">${extra}</div>` : ''}
             </div>`;
           }
           const followersText = item.followers.length > 0 ? item.followers.map(p => PLAYERS[p]).join(', ') : 'Нико';
@@ -3389,16 +3478,20 @@
           const tricksText = item.noPlay ? 'Без игре' : `Штихови: Јован ${item.tricksWon[2]}, Ти ${item.tricksWon[0]}, Милан ${item.tricksWon[1]}`;
 
           let detailHtml = '';
-          if (soloAssistConfig.detailedHistory && item.trickLog && item.trickLog.length > 0) {
-            detailHtml = `<div class="mt-2 pt-2 border-t border-slate-800/90 space-y-1 text-[11px]">${
-              item.trickLog.map(t => {
-                const playsStr = t.plays.map(pl => {
-                  const m = SUIT_META[pl.card.suit];
-                  return `<span>${PLAYERS[pl.player]}: <strong class="${m.color === 'red' ? 'text-rose-400' : 'text-slate-200'}">${pl.card.rank}${m.symbol}</strong></span>`;
-                }).join(' · ');
-                return `<div class="flex items-center justify-between gap-2 bg-slate-900/70 rounded px-2 py-1"><span class="text-slate-400 shrink-0">#${t.trickNumber}</span><span class="flex-1 truncate">${playsStr}</span><span class="text-emerald-400 font-semibold shrink-0">→ ${PLAYERS[t.winner]}</span></div>`;
-              }).join('')
-            }</div>`;
+          if (soloAssistConfig.detailedHistory) {
+            const bidTalonHtml = fmtBidAndTalon();
+            const tricksHtml = (item.trickLog && item.trickLog.length > 0)
+              ? item.trickLog.map(t => {
+                  const playsStr = t.plays.map(pl => {
+                    const m = SUIT_META[pl.card.suit];
+                    return `<span>${PLAYERS[pl.player]}: <strong class="${m.color === 'red' ? 'text-rose-400' : 'text-slate-200'}">${pl.card.rank}${m.symbol}</strong></span>`;
+                  }).join(' · ');
+                  return `<div class="flex items-center justify-between gap-2 bg-slate-900/70 rounded px-2 py-1"><span class="text-slate-400 shrink-0">#${t.trickNumber}</span><span class="flex-1 truncate">${playsStr}</span><span class="text-emerald-400 font-semibold shrink-0">→ ${PLAYERS[t.winner]}</span></div>`;
+                }).join('')
+              : '';
+            if (bidTalonHtml || tricksHtml) {
+              detailHtml = `<div class="mt-2 pt-2 border-t border-slate-800/90 space-y-1 text-[11px]">${bidTalonHtml}${tricksHtml}</div>`;
+            }
           }
           return `<div class="bg-slate-950/70 border border-slate-800/90 rounded-lg px-2.5 py-2 space-y-1">
             <div class="flex items-center justify-between gap-2">
