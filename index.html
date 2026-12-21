@@ -267,6 +267,11 @@
       <button id="btn-settings" type="button" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
         Подешавања
       </button>
+      <div id="lang-switcher" data-no-i18n="true" class="inline-flex items-center rounded-lg bg-slate-900 border border-slate-700 p-0.5 text-[10px] sm:text-[11px] font-bold">
+        <button id="lang-cir" type="button" data-lang="cir" class="px-1.5 sm:px-2 py-0.5 rounded-md transition bg-amber-500 text-slate-950">ЋИР</button>
+        <button id="lang-lat" type="button" data-lang="lat" class="px-1.5 sm:px-2 py-0.5 rounded-md transition text-slate-300 hover:text-white">LAT</button>
+        <button id="lang-eng" type="button" data-lang="eng" class="px-1.5 sm:px-2 py-0.5 rounded-md transition text-slate-300 hover:text-white">ENG</button>
+      </div>
       <button id="btn-sound" type="button" title="Звук" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
         🔊
       </button>
@@ -3163,6 +3168,7 @@
         renderOfferTriggerBar();
         renderHumanHand();
         renderScoreboard();
+        applyLanguageToDOM();
       }
 
       function renderCenterBoard() {
@@ -3567,6 +3573,7 @@
         const el = document.getElementById(id);
         el.classList.remove('hidden');
         el.classList.add('flex');
+        applyLanguageToDOM();
       }
       function hideModal(id) {
         const el = document.getElementById(id);
@@ -3582,6 +3589,7 @@
         document.getElementById('btn-next-hand').textContent = btnLabel;
         const card = document.getElementById('inline-summary-card');
         card.classList.remove('hidden');
+        applyLanguageToDOM();
         card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
 
@@ -3637,7 +3645,428 @@
       document.getElementById('btn-close-rules').addEventListener('click', () => hideModal('modal-rules'));
       document.getElementById('btn-ok-rules').addEventListener('click', () => hideModal('modal-rules'));
 
-      window.addEventListener('load', () => initMatch());
+
+      // =========================================================================
+      // 13. LIVE LANGUAGE SWITCHER (ЋИР | LAT | ENG)
+      // =========================================================================
+      let currentLang = 'cir';
+      try {
+        const savedLang = localStorage.getItem('srpski_preferans_lang');
+        if (savedLang === 'cir' || savedLang === 'lat' || savedLang === 'eng') currentLang = savedLang;
+      } catch (e) {}
+
+      const CYR_TO_LAT_MAP = {
+        'А':'A','Б':'B','В':'V','Г':'G','Д':'D','Ђ':'Đ','Е':'E','Ж':'Ž','З':'Z','И':'I',
+        'Ј':'J','К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R','С':'S','Т':'T',
+        'Ћ':'Ć','У':'U','Ф':'F','Х':'H','Ц':'C','Ч':'Č','Ш':'Š',
+        'а':'a','б':'b','в':'v','г':'g','д':'d','ђ':'đ','е':'e','ж':'ž','з':'z','и':'i',
+        'ј':'j','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t',
+        'ћ':'ć','у':'u','ф':'f','х':'h','ц':'c','ч':'č','ш':'š',
+        'љ':'lj','њ':'nj','џ':'dž'
+      };
+
+      function cyrToLat(str) {
+        if (!str) return str;
+        let out = '';
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if (ch === 'Љ' || ch === 'Њ' || ch === 'Џ') {
+            const next = str[i + 1] || '';
+            const nextIsUpper = next && next === next.toUpperCase() && next !== next.toLowerCase();
+            const dig = ch === 'Љ' ? (nextIsUpper ? 'LJ' : 'Lj')
+                      : ch === 'Њ' ? (nextIsUpper ? 'NJ' : 'Nj')
+                      : (nextIsUpper ? 'DŽ' : 'Dž');
+            out += dig;
+          } else {
+            out += CYR_TO_LAT_MAP[ch] !== undefined ? CYR_TO_LAT_MAP[ch] : ch;
+          }
+        }
+        return out;
+      }
+
+      const ENG_EXACT = {
+        'Српски Преферанс — iPREF правила': 'Serbian Preferans — iPREF Rules',
+        'Српски Преферанс': 'Serbian Preferans',
+        'Табла': 'Scoreboard',
+        'Правила': 'Rules',
+        'Подешавања': 'Settings',
+        'Звук': 'Sound',
+        'Нова партија': 'New Match',
+        'Јован': 'Jovan',
+        'Милан': 'Milan',
+        'Ти': 'You',
+        'ТИ': 'YOU',
+        'Ј': 'J',
+        'М': 'M',
+        'Д': 'D',
+        'Була': 'Bula',
+        'Твоја була': 'Your Bula',
+        'Лицитација': 'Bidding',
+        'Чека се понуда': 'Waiting for bid',
+        'РЕФЕ ×2': 'REFE ×2',
+        'Историја лицитације': 'Bidding History',
+        '🎓 Саветник (мод Почетник)': '🎓 Coach (Beginner Mode)',
+        'Резултат руке': 'Hand Result',
+        'Пролаз без игре': 'Pass (No Play)',
+        'Следећа рука': 'Next Hand',
+        '🎓 Почетник: ИСКЉ': '🎓 Beginner: OFF',
+        '🎓 Почетник: УКЉ': '🎓 Beginner: ON',
+        'Табла — Буле и супе': 'Scoreboard — Bule & Supe',
+        'Лево': 'Left',
+        'Десно': 'Right',
+        'Твоје супе (лево / десно)': 'Your Supe (left / right)',
+        'твоје': 'yours',
+        '(његове)': '(theirs)',
+        '← Јован (лево)': '← Jovan (left)',
+        'Милан (десно) →': 'Milan (right) →',
+        'Између противника:': 'Between opponents:',
+        'Резултат (мање = боље)': 'Score (lower = better)',
+        '10×б + прим. − дате': '10×b + recv − given',
+        'Историја руку': 'Hand History',
+        'Површна': 'Summary',
+        'Детаљна (соло)': 'Detailed (solo)',
+        'Партија је управо почела...': 'Match has just started...',
+        'Подешавања стола (iPREF)': 'Table Settings (iPREF)',
+        'Почетне буле (паран број, иста за све)': 'Starting Bula (even number, same for all)',
+        '40 (брза партија)': '40 (quick match)',
+        '60 (кратка)': '60 (short)',
+        '100 (уобичајено)': '100 (standard)',
+        '120 (дужа)': '120 (longer)',
+        'Рефе по играчу (за целу партију)': 'Refe per player (whole match)',
+        '0 (без рефеа)': '0 (no refe)',
+        '1 рефе': '1 refe',
+        '2 рефеа (уобичајено уз 100 була)': '2 refes (standard with 100 bula)',
+        '3 рефеа': '3 refes',
+        'Приказ стола (примењује се одмах)': 'Table Display (applies immediately)',
+        'Задржавање откривеног талона (кад бот купује)': 'Revealed Talon Hold (when bot buys)',
+        'Ручна потврда (дугме „Настави“)': 'Manual confirm ("Continue" button)',
+        '2 секунде': '2 seconds',
+        '4 секунде': '4 seconds',
+        '6 секунди': '6 seconds',
+        'Прикажи историју лицитације на столу': 'Show bidding history on table',
+        'Укључи историју руку (површан преглед)': 'Enable hand history (summary view)',
+        'Соло / Вежба': 'Solo / Practice',
+        'Искључено у мултиплејеру': 'Disabled in multiplayer',
+        '🎓 Мод „Почетник“ (Монте Карло водич и препоруке)': '🎓 "Beginner" Mode (Monte Carlo coach & tips)',
+        'Детаљан приказ историје (сви потези и штихови)': 'Detailed history (bidding, talon & every trick)',
+        'Сачувај подешавања': 'Save Settings',
+        'iPREF правила преферанса': 'iPREF Preferans Rules',
+        'Затвори': 'Close',
+        'Одигравач': 'Declarer',
+        'Паузира': 'Sitting out',
+        'Позван': 'Invited',
+        'Даље': 'Pass',
+        'Пратим': 'Follow',
+        'Не пратим': 'Pass',
+        'Зовем': 'Invite',
+        'Зовем!': 'Invite!',
+        'Сам': 'Solo',
+        'Може': 'Play',
+        'Контра': 'Kontra',
+        'Контра!': 'Kontra!',
+        'Реконтра': 'Rekontra',
+        'Реконтра!': 'Rekontra!',
+        'Игра (из руке)': 'Hand Game',
+        'Бетл (из руке)': 'Betl (hand)',
+        'Санс (из руке)': 'Sans (hand)',
+        'Избор боје (игра)': 'Choose Suit (Hand Game)',
+        'Талон': 'Talon',
+        'Талон (2 карте)': 'Talon (2 cards)',
+        'Откривен талон': 'Revealed Talon',
+        'Одбацивање': 'Discarding',
+        'Објава контракта': 'Declare Contract',
+        'Праћење': 'Following',
+        'Контра / може': 'Kontra / Play',
+        'Понуда': 'Offer',
+        'Обрачун': 'Scoring',
+        'ПРОЛАЗ': 'MADE',
+        'ПАД': 'SET',
+        'Прошао': 'Made',
+        'Пао': 'Set',
+        'Сви даље': 'All Pass',
+        'Без игре': 'No play',
+        'Изворно дељење (откривено на крају руке)': 'Original Deal (revealed at hand end)',
+        'Настави (бот узима талон)': 'Continue (bot takes talon)',
+        'Узми талон (2 карте)': 'Take Talon (2 cards)',
+        'Понуди: Носим све': 'Offer: Claim All',
+        'Понуди: Немам пад': 'Offer: No Fall',
+        'Прихватам понуду': 'Accept Offer',
+        'Одбијам (играмо)': 'Reject (Play On)',
+        'Прати игру саиграча:': 'Watch your partner’s play:',
+        'Крај партије': 'Match Over',
+        'Коначан пласман (мање је боље):': 'Final Standings (lower is better):',
+        'Сви играчи су рекли даље.': 'All players passed.',
+        'Вредност руке (v):': 'Hand Value (v):',
+        'Супе:': 'Supe:',
+        'Лицитација:': 'Bidding:',
+        'Талон:': 'Talon:',
+        'Јован:': 'Jovan:',
+        'Ти:': 'You:',
+        'Милан:': 'Milan:',
+        'Бачено:': 'Discarded:',
+        'Игра из руке (није отваран)': 'Hand game (not revealed)'
+      };
+
+      const ENG_RULES_PARAS = [
+        ['Лицитација (од. 5):', 'Bidding (Sec. 5):'],
+        ['Отвара се са 2 или', 'Opens with 2 or'],
+        ['Без предности подиже се тачно за +1 или', 'Without priority, raise by exact +1 or'],
+        ['Са предношћу каже се', 'With priority, say'],
+        ['(иста вредност) или', '(same value) or'],
+        ['(никад не подиже). Максимална обична лицитација је 7.', '(never raises). Maximum regular bid is 7.'],
+        ['Пријављене игре (од. 6):', 'Declared Hand Games (Sec. 6):'],
+        ['Само као прва реч играча:', 'Only as a player’s first bid:'],
+        ['Вредности: Пик 3, Каро 4, Херц 5, Треф 6, Бетл 7, Санс 8. Јача пријава поништава слабију. Игра-пик не дозвољава контру.', 'Values: Pik 3, Karo 4, Herc 5, Tref 6, Betl 7, Sans 8. A higher declaration overrides a lower one. Hand-Pik cannot be doubled (no Kontra).'],
+        ['Праћење, звање и контра (од. 8):', 'Following, Inviting & Kontra (Sec. 8):'],
+        ['Први противник (десно од одигравача) каже само', 'The first defender (right of declarer) only says'],
+        ['Постоје само', 'Only'],
+        ['(×2) и', '(×2) and'],
+        ['(×4). На контру играју сва тројица, а давалац контре сноси сву одговорност и пише све супе. Пик са талоном без отвореног рефеа игра се само на контру (иначе сви пишу рефе).', '(×4) exist. On Kontra all three play, and the Kontra giver bears all risk and writes all supe. Pik with talon without an open refe is played only on Kontra (otherwise everyone writes a refe).'],
+        ['Рани крај и понуде (од. 9):', 'Early End & Offers (Sec. 9):'],
+        ['Чим пратиоци заједно однесу', 'As soon as defenders together win'],
+        ['5 штихова', '5 tricks'],
+        ['(или одигравач узме штих у Бетлу), рука одмах стаје. Одигравач може дати понуду (', '(or declarer wins 1 trick in Betl), the hand stops immediately. Declarer may make an offer ('],
+        ['отвореним картама, или тактичких 2–4 штиха).', 'with open cards, or tactical 2–4 tricks).'],
+        ['Рефе (од. 10):', 'Refe (Sec. 10):'],
+        ['Не пише се док су ичије буле испод 0 (0 не смета). На рефеу се сви поени руке (буле и супе) дуплирају.', 'Not written while any player’s bula is below 0 (0 is allowed). On a refe hand all points (bule and supe) are doubled.'],
+        ['Рачунање (од. 12–15):', 'Scoring (Sec. 12–15):'],
+        ['v = (вредност + 1 за игру) × 2 × контра × рефе', 'v = (contract + 1 for hand game) × 2 × kontra × refe'],
+        ['Збир була никад не иде испод 0 (смањење и супе те руке се ограничавају). У Бетлу на пад сваки пратилац пише', 'Sum of bule never goes below 0 (reduction and that hand’s supe are capped). On a Betl fall each defender writes'],
+        ['(70 у игра-бетлу) × рефе (на контру давалац контре пише оба). Резултат:', '(70 in hand-Betl) × refe (on Kontra the Kontra giver writes both). Final score:'],
+        ['примљене супе − дате супе + 10 × буле', 'supe received − supe given + 10 × bule'],
+        ['(мање је боље).', '(lower is better).']
+      ];
+
+      function cirToEng(str) {
+        if (!str) return str;
+        const trimmed = str.trim();
+        if (ENG_EXACT[trimmed] !== undefined) {
+          return str.replace(trimmed, ENG_EXACT[trimmed]);
+        }
+
+        let s = str;
+        for (const [k, v] of ENG_RULES_PARAS) {
+          if (s.includes(k)) s = s.split(k).join(v);
+        }
+
+        const reps = [
+          [/Рука #(\d+)\s*•\s*Була (\d+)\s*•\s*iPREF правила/g, 'Hand #$1 • Bula $2 • iPREF Rules'],
+          [/Штих (\d+)\/10/g, 'Trick $1/10'],
+          [/Збир була:\s*(-?\d+)/g, 'Bula Sum: $1'],
+          [/Нето:\s*([+\-]?\d+)/g, 'Net: $1'],
+          [/(\d+)\s*б\./g, '$1 b.'],
+          [/Штихови:\s*/g, 'Tricks: '],
+          [/Рука #(\d+)/g, 'Hand #$1'],
+          [/Моје \((\d+)\)/g, 'Hold ($1)'],
+          [/АДУТ:\s*/g, 'TRUMP: '],
+          [/КОНТРА ×2/g, 'KONTRA ×2'],
+          [/РЕКОНТРА ×4/g, 'REKONTRA ×4'],
+          [/Рефе ×2/g, 'Refe ×2'],
+          [/Ишли:\s*/g, 'Followed: '],
+          [/Нико не прати/g, 'Nobody follows'],
+          [/Води\s+/g, 'Leading: '],
+          [/На потезу:\s*/g, 'To play: '],
+          [/Твој ред за лицитацију:/g, 'Your turn to bid:'],
+          [/Изабери боју за „Игру“ \(јачу од тренутне\):/g, 'Choose a suit for Hand Game (higher than current):'],
+          [/Слабија \(даље\)/g, 'Weaker (Pass)'],
+          [/Добио си лицитацију! Откривен талон:/g, 'You won the auction! Revealed talon:'],
+          [/је добио лицитацију и открио талон:/g, 'won the auction and revealed the talon:'],
+          [/Изабери тачно 2 карте за избацивање \(изабрано (\d+)\/2\):/g, 'Select exactly 2 cards to discard (selected $1/2):'],
+          [/Одбаци 2 изабране карте/g, 'Discard 2 selected cards'],
+          [/Објави игру \(контракт\):/g, 'Declare contract:'],
+          [/Да ли пратиш игру/g, 'Do you follow the contract'],
+          [/Први пратилац није дошао\. Шта радиш\?/g, 'First defender passed. Your choice?'],
+          [/Одлука за контру \/ може:/g, 'Kontra / Play decision:'],
+          [/Одигравач одлучује о Реконтри \(×4\):/g, 'Declarer decides on Rekontra (×4):'],
+          [/Не враћам \(играј Контру\)/g, 'No Rekontra (play Kontra)'],
+          [/Купује \((\d+)\)/g, 'Buys ($1)'],
+          [/Пријава:\s*/g, 'Declared: '],
+          [/Истинита лицитација/g, 'Truthful bidding'],
+          [/Одбацивање за/g, 'Discard for'],
+          [/Објава игре: препорука је/g, 'Declare contract: recommended is'],
+          [/Резони:\s*/g, 'Rezoni: '],
+          [/Симулација потеза:\s*/g, 'Move simulation: '],
+          [/Симулација за пад одигравача:/g, 'Simulation to set declarer:'],
+          [/Симулација за 5 штихова заједно:/g, 'Simulation for 5 defender tricks:'],
+          [/Симулација:\s*/g, 'Simulation: '],
+          [/Препорука потеза:\s*/g, 'Recommended play: '],
+          [/Препорука:\s*/g, 'Recommendation: '],
+          [/имаш предност — кликни „Моје \((\d+)\)“\./g, 'you have priority — click "Hold ($1)".'],
+          [/лицитирај (\d+)\. Правило: никад не прелази вредност боје коју стварно имаш\./g, 'bid $1. Rule: never bid above a suit you truly hold.'],
+          [/По правилу истините лицитације потребне су бар 3 добре карте у боји \(мин\. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата\) — немој доводити саиграча у заблуду\./g, 'Truthful bidding requires at least 3 strong cards in the suit (min A-J-x or K-Q-x, or A-x-x-x-x with 5 cards) — do not mislead your partner.'],
+          [/\(означене зелено\)/g, '(highlighted in green)'],
+          [/избаци /g, 'discard '],
+          [/у Бетлу избацујеш две најопасније високе карте/g, 'in Betl discard the two most dangerous high cards'],
+          [/чуваш адуте и кечеве, а чистиш слабе\/кратке споредне боје да би могао да сечеш/g, 'keep trumps and Aces while clearing weak short side suits to ruff'],
+          [/чуваш високе карте и дуге боје за Санс/g, 'keep high honors and long suits for Sans'],
+          [/процена пролаза/g, 'est. make rate'],
+          [/пролаз (\d+)%/g, 'make $1%'],
+          [/очекивано ~([\d.]+) шт\. до краја/g, 'expected ~$1 tricks left'],
+          [/симулација: ~([\d.]+) шт\. до краја/g, 'sim: ~$1 tricks left'],
+          [/~([\d.]+) шт\./g, '~$1 tr.'],
+          [/\(≥2 штиха: (\d+)%\)/g, '(≥2 tricks: $1%)'],
+          [/Једини дозвољен потез:/g, 'Only legal move:'],
+          [/Недозвољен потез:/g, 'Illegal move:'],
+          [/Мораш да одговориш на боју/g, 'Must follow suit'],
+          [/Немаш боју — мораш да сечеш адутом/g, 'Void in suit — must ruff with trump'],
+          [/Имаш слободан избор карте/g, 'Free choice of card'],
+          [/Први пратилац није дошао, па као други можеш пратити\/звати слободно\./g, 'First defender passed, so as second defender you may follow/invite freely.'],
+          [/Без иједног адута потребна су бар 2 кеца \(у бојама до 4 карте\)\./g, 'With zero trumps you need at least 2 Aces (in suits ≤4 cards).'],
+          [/Имаш 2 кеца у кратким бојама \(≤4 карте\) — увек довољан резон\./g, 'You have 2 Aces in short suits (≤4 cards) — always valid rezon.'],
+          [/Имаш (\d+) адута \(4\+ је увек довољан резон\)\./g, 'You have $1 trumps (4+ is always valid rezon).'],
+          [/Имаш A-Q у боји где је одигравач купио 2 карте — довољан резон\./g, 'You hold A-Q in a suit where declarer bought 2 cards — valid rezon.'],
+          [/Први пратилац:\s*/g, '1st defender: '],
+          [/Други пратилац \(кад први прати\):\s*/g, '2nd defender (after 1st follows): '],
+          [/потребно ≥ 2 резона/g, 'need ≥ 2 rezoni'],
+          [/потребно ≥ 2\)/g, 'need ≥ 2)'],
+          [/потребно ≥ 3 рез\., 2 ад\. штиха или 1 ад\. \+ А/g, 'need ≥ 3 rez., 2 trump tricks, or 1 trump + A'],
+          [/рез\./g, 'rez.'],
+          [/ад\./g, 'tr.'],
+          [/боч\./g, 'side'],
+          [/Имаш јак основ за Контру \(али памти: давалац контре сноси сву одговорност\)!/g, 'Strong case for Kontra (remember: Kontra giver bears all risk)!'],
+          [/Иди сигурно \(„Може“ \/ „Сам“ или „Зовем“ ако ти треба подршка\)\./g, 'Play it safe ("Play" / "Solo", or "Invite" if you need support).'],
+          [/Правило полаза на Сансу:/g, 'Sans lead rule:'],
+          [/Правило враћања боје контраша:/g, 'Return Kontra suit rule:'],
+          [/Правило талона:/g, 'Talon suit rule:'],
+          [/Сигнал првог одбацивања:/g, 'First-discard signal:'],
+          [/Неписано правило „Свака се дама јаше, осим адутске“:/g, 'Classic rule "Always cover a non-trump Queen":'],
+          [/„Свака се дама јаше, осим адутске“:/g, '"Cover non-trump Queens, not trump Queens":'],
+          [/Зашто те ([^\s]+) зове \(„Зовем“\):/g, 'Why $1 invited you ("Invite"):'],
+          [/Зашто ([^\s]+) даје контру на Бетл:/g, 'Why $1 gave Kontra on Betl:'],
+          [/Зашто ([^\s]+) даје контру:/g, 'Why $1 gave Kontra:'],
+          [/\(контраш\) је кренуо из боје/g, '(Kontra giver) led suit'],
+          [/По правилу, чим преузмеш штих, враћај му/g, 'By rule, once you win a trick, return'],
+          [/док се не рашчисти!/g, 'until cleared!'],
+          [/је бацио/g, 'discarded'],
+          [/— показује ти своју јаку боју/g, '— signaling their strong suit'],
+          [/Крени у њу само ако и сам имаш А или К уз још 1–2 карте!/g, 'Lead it only if you also hold A or K with 1–2 cards!'],
+          [/је играо/g, 'played'],
+          [/звао/g, 'invited'],
+          [/Пролаз \(([^)]+)\):/g, 'Made ($1):'],
+          [/Пад \(([^)]+)\):/g, 'Set ($1):'],
+          [/Супе \(([^)]+)\):/g, 'Supe ($1):'],
+          [/Була \(([^)]+)\):/g, 'Bula ($1):'],
+          [/на булу/g, 'to bula'],
+          [/ограничено до 0/g, 'capped at 0'],
+          [/огр\./g, 'cap'],
+          [/Рани крај — пратиоци су стигли до 5 штихова/g, 'Early end — defenders reached 5 tricks'],
+          [/Бетл стаје — одигравач је однео штих/g, 'Betl stops — declarer won a trick'],
+          [/Пик без контре/g, 'Pik without Kontra'],
+          [/Одлазак у булу уместо/g, 'Take Bula instead of'],
+          [/\(игра\)/g, '(hand)'],
+          [/шт\./g, 'tr.'],
+          [/Пик/g, 'Pik'],
+          [/Каро/g, 'Karo'],
+          [/Херц/g, 'Herc'],
+          [/Треф/g, 'Tref'],
+          [/Бетл/g, 'Betl'],
+          [/Санс/g, 'Sans'],
+          [/ПИК/g, 'PIK'],
+          [/КАРО/g, 'KARO'],
+          [/ХЕРЦ/g, 'HERC'],
+          [/ТРЕФ/g, 'TREF'],
+          [/БЕТЛ/g, 'BETL'],
+          [/САНС/g, 'SANS'],
+          [/Јован/g, 'Jovan'],
+          [/Милан/g, 'Milan'],
+          [/Нико/g, 'None'],
+          [/Даље/g, 'Pass'],
+          [/Не пратим/g, 'Pass'],
+          [/Пратим/g, 'Follow'],
+          [/Зовем/g, 'Invite'],
+          [/Сам/g, 'Solo'],
+          [/Контра/g, 'Kontra'],
+          [/Реконтра/g, 'Rekontra'],
+          [/Може/g, 'Play'],
+          [/Игра/g, 'Hand Game'],
+          [/Рефе/g, 'Refe'],
+          [/Талон/g, 'Talon'],
+          [/Була/g, 'Bula'],
+          [/Супе/g, 'Supe'],
+          [/Ти(?![а-яА-Я])/g, 'You']
+        ];
+        for (const [rx, rep] of reps) {
+          s = s.replace(rx, rep);
+        }
+        if (/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(s)) {
+          s = cyrToLat(s);
+        }
+        return s;
+      }
+
+      function translateText(cirStr) {
+        if (currentLang === 'cir') return cirStr;
+        if (currentLang === 'lat') return cyrToLat(cirStr);
+        return cirToEng(cirStr);
+      }
+
+      const CANONICAL_TITLE = document.title;
+
+      function applyLanguageToDOM() {
+        document.documentElement.lang = currentLang === 'eng' ? 'en' : 'sr';
+        document.title = translateText(CANONICAL_TITLE);
+
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            const p = node.parentElement;
+            if (!p) return NodeFilter.FILTER_REJECT;
+            const tag = p.tagName;
+            if (tag === 'SCRIPT' || tag === 'STYLE') return NodeFilter.FILTER_REJECT;
+            if (p.closest('[data-no-i18n="true"]')) return NodeFilter.FILTER_REJECT;
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+
+        const nodes = [];
+        let n;
+        while ((n = walker.nextNode())) nodes.push(n);
+
+        for (const node of nodes) {
+          if (node._cirText === undefined || node.nodeValue !== node._lastRendered) {
+            node._cirText = node.nodeValue;
+          }
+          const nextVal = translateText(node._cirText);
+          if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
+          node._lastRendered = nextVal;
+        }
+
+        document.querySelectorAll('[title]').forEach(el => {
+          if (el.closest('[data-no-i18n="true"]')) return;
+          if (el._cirTitle === undefined || el.title !== el._lastTitle) {
+            el._cirTitle = el.title;
+          }
+          const nextT = translateText(el._cirTitle);
+          if (el.title !== nextT) el.title = nextT;
+          el._lastTitle = nextT;
+        });
+      }
+
+      function updateLangButtons() {
+        ['cir', 'lat', 'eng'].forEach(code => {
+          const btn = document.getElementById(`lang-${code}`);
+          if (!btn) return;
+          const active = currentLang === code;
+          btn.className = active
+            ? 'px-1.5 sm:px-2 py-0.5 rounded-md transition bg-amber-500 text-slate-950'
+            : 'px-1.5 sm:px-2 py-0.5 rounded-md transition text-slate-300 hover:text-white';
+        });
+      }
+
+      function setLanguage(lang) {
+        if (lang !== 'cir' && lang !== 'lat' && lang !== 'eng') return;
+        currentLang = lang;
+        try { localStorage.setItem('srpski_preferans_lang', lang); } catch (e) {}
+        updateLangButtons();
+        applyLanguageToDOM();
+      }
+
+      document.querySelectorAll('#lang-switcher button[data-lang]').forEach(btn => {
+        btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+      });
+      updateLangButtons();
+
+      window.addEventListener('load', () => { initMatch(); applyLanguageToDOM(); });
     })();
   </script>
 </body>
