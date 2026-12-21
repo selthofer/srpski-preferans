@@ -3037,7 +3037,18 @@
               const qOnBoard = hand.currentTrick.find(t => t.card.rank === 'Q' && t.card.suit === leadCard.suit);
               const isFirstDisc = !isDeclarer && hand.shownSuit && hand.shownSuit[0] === null && legal.every(c => c.suit !== leadCard.suit && c.suit !== trump);
               if (isFirstDisc) {
-                ruleTip = `Сигнал првог одбацивања: пошто немаш боју ни адута, баци малу карту из своје НАЈЈАЧЕ неадутске боје да партнеру покажеш где си јак!`;
+                let bestS = null, bestSc = -1;
+                for (const s of SUITS) {
+                  if (s === trump) continue;
+                  const sc = legal.filter(c => c.suit === s).sort((a, b) => a.value - b.value);
+                  if (sc.length >= 2) {
+                    const scVal = sc.filter(c => c.rank === 'A' || c.rank === 'K' || c.rank === 'Q').length * 2 + sc.length;
+                    if (scVal > bestSc) { bestSc = scVal; bestS = sc; }
+                  }
+                }
+                recCard = bestS ? bestS[0] : [...legal].sort((a, b) => a.value - b.value)[0];
+                const sm = SUIT_META[recCard.suit];
+                ruleTip = `Сигнал првог одбацивања: пошто немаш боју ни адута, баци малу карту из своје НАЈЈАЧЕ неадутске боје — препорука: ${recCard.rank}${sm.symbol} (${sm.name}), да партнеру покажеш где си јак!`;
               } else if (qOnBoard && leadCard.suit !== trump) {
                 const rider = legal.find(c => c.suit === leadCard.suit && (c.rank === 'K' || c.rank === 'A'));
                 if (rider) {
