@@ -521,5 +521,22 @@ test('Faza 1: PWA fajlovi (manifest.json, ikonice, sw.js), težina botova, solo 
   assert.ok(html.includes("ev.key === 'Escape'"), 'Nedostaje Esc prečica');
 });
 
+test('Savetnik za ruku sa istinitom bojom (A-K-J♣) koristi mcSmartDiscard i ne daje pogrešno objašnjenje o 3 karte', () => {
+  const handWithAKJ = [
+    card('PIK', '7'), card('PIK', 'K'),
+    card('KARO', '8'), card('KARO', '9'), card('KARO', 'Q'),
+    card('TREF', 'J'), card('TREF', 'K'), card('TREF', 'A'),
+    card('HERC', '10'), card('HERC', 'A')
+  ];
+  assert.equal(Rules.hasTruthfulSuitStrength(handWithAKJ, 'TREF'), true);
+  assert.equal(Rules.hasTruthfulSansShape(handWithAKJ), true);
+  assert.equal(Rules.hasTruthfulSuitStrength(handWithAKJ, 'KARO'), false);
+
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(html.includes('h0 = mcSmartDiscard(h12, gameId);'), 'mcSimulateAsDeclarer treba da koristi mcSmartDiscard');
+  assert.ok(html.includes('else if (best.truthful && best.winProb >= 52)'), 'Nedostaje grana za istinitu boju koju je licitacija prešla');
+  assert.ok(html.includes('else if (best.truthful)'), 'Nedostaje grana za istinitu ali rizičnu/preslabu ruku');
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

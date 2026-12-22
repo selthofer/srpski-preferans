@@ -2792,14 +2792,7 @@
           let h0;
           if (withTalon) {
             const h12 = [...myCards10, pool[0], pool[1]];
-            h12.sort((a, b) => {
-              if (isBetl) return b.value - a.value;
-              const aT = a.suit === trump ? 100 : 0;
-              const bT = b.suit === trump ? 100 : 0;
-              if (aT !== bT) return aT - bT;
-              return a.value - b.value;
-            });
-            h0 = h12.slice(2);
+            h0 = mcSmartDiscard(h12, gameId);
           } else {
             h0 = [...myCards10];
           }
@@ -3035,6 +3028,11 @@
               res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): лицитирај ${nextRegularBidValue()}. Правило: никад не прелази вредност боје коју стварно имаш.`, partnerNote: '', recommendedCardId: null };
             } else if (canOpenBorderlineTwo && canRaiseRegular(0)) {
               res = { text: `Оба противника су рекла „Даље“ — са ${gBest.name} (~${best.avgTricks} шт., пролаз ${best.winProb}%) можеш отворити са 2.`, partnerNote: '', recommendedCardId: null };
+            } else if (best.truthful && best.winProb >= 52) {
+              res = { text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%), али је лицитација већ прешла њену вредност (${gBest.base}) — немој прелазити своју боју.`, partnerNote: '', recommendedCardId: null };
+            } else if (best.truthful) {
+              const goalTxt = best.gameId === 'BETL' ? 'сигуран пролаз без штиха' : 'сигурних 6 штихова';
+              res = { text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}), али је укупна рука преслаба/ризична за ${goalTxt} (симулација: ~${best.avgTricks} шт., пролаз ${best.winProb}%).`, partnerNote: '', recommendedCardId: null };
             } else {
               res = { text: `Препорука: „Даље“. По правилу истините лицитације потребне су бар 3 добре карте у боји (мин. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата) — немој доводити саиграча у заблуду.`, partnerNote: '', recommendedCardId: null };
             }
@@ -4421,6 +4419,10 @@
           [/имаш предност — кликни „Моје \((\d+)\)“\./g, 'you have priority — click "Hold ($1)".'],
           [/лицитирај (\d+)\. Правило: никад не прелази вредност боје коју стварно имаш\./g, 'bid $1. Rule: never bid above a suit you truly hold.'],
           [/По правилу истините лицитације потребне су бар 3 добре карте у боји \(мин\. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата\) — немој доводити саиграча у заблуду\./g, 'Truthful bidding requires at least 3 strong cards in the suit (min A-J-x or K-Q-x, or A-x-x-x-x with 5 cards) — do not mislead your partner.'],
+          [/Имаш истиниту опцију \(([^)]+)\), али је лицитација већ прешла њену вредност \((\d+)\) — немој прелазити своју боју\./g, 'You have a truthful option ($1), but the auction has already exceeded its value ($2) — do not bid above your suit.'],
+          [/Имаш истиниту опцију \(([^)]+)\), али је укупна рука преслаба\/ризична за сигурних 6 штихова \(симулација:/g, 'You have a truthful option ($1), but the overall hand is too weak/risky for a safe 6 tricks (sim:'],
+          [/Имаш истиниту опцију \(([^)]+)\), али је укупна рука преслаба\/ризична за сигуран пролаз без штиха \(симулација:/g, 'You have a truthful option ($1), but the overall hand is too weak/risky for a safe zero-trick Betl (sim:'],
+          [/Оба противника су рекла „Даље“ — са ([^\s]+(?:\s[♠♦♥♣])?) \(([^)]+)\) можеш отворити са 2\./g, 'Both opponents passed — with $1 ($2) you can open with 2.'],
           [/\(означене зелено\)/g, '(highlighted in green)'],
           [/избаци /g, 'discard '],
           [/у Бетлу избацујеш две најопасније високе карте/g, 'in Betl discard the two most dangerous high cards'],
