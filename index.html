@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f3d28" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Српски Преферанс — iPREF правила</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -434,8 +440,11 @@
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-2.5 shrink-0">
-              <button id="btn-beginner-quick" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/90 text-slate-300 border-slate-600 hover:border-indigo-400">
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <button id="btn-undo-move" type="button" disabled title="Поништи последњи потез (само соло • Ctrl+Z)" class="px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/80 text-slate-400 border-slate-700 opacity-50 cursor-not-allowed">
+                ↩ Поништи
+              </button>
+              <button id="btn-beginner-quick" type="button" class="px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/90 text-slate-300 border-slate-600 hover:border-indigo-400">
                 🎓 Почетник: ИСКЉ
               </button>
               <div class="text-right">
@@ -613,6 +622,14 @@
             <span class="text-xs text-indigo-100 font-medium">Детаљан приказ историје (сви потези и штихови)</span>
             <input id="cfg-detailed-history" type="checkbox" class="w-4 h-4 accent-indigo-400" />
           </label>
+          <div>
+            <label for="cfg-bot-difficulty" class="block text-xs text-indigo-200/90 mb-1">Тежина ботова (Милан и Јован)</label>
+            <select id="cfg-bot-difficulty" class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-3 py-2 text-white text-sm">
+              <option value="easy">Лакши (опуштена вежба)</option>
+              <option value="standard" selected>Стандардни (iPREF + Монте Карло)</option>
+              <option value="hard">Јачи (дубљи Монте Карло и одбрана)</option>
+            </select>
+          </div>
         </div>
       </div>
       <div class="mt-5 flex gap-2">
@@ -705,6 +722,11 @@
           </ul>
         </div>
 
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Пречице на тастатури</div>
+          <p class="text-[11px] sm:text-xs text-slate-300"><code>Enter</code> / <code>Space</code> — следећа рука, наставак талона или потврда одбацивања • <code>Esc</code> — затварање прозора • <code>Ctrl+Z</code> — поништи потез (само соло).</p>
+        </div>
+
         <div class="pt-1 flex flex-wrap gap-3 text-[11px] text-amber-300/90" data-no-i18n="true">
           <a href="https://www.ipref.com/pravila-preferansa.html" target="_blank" rel="noopener" class="underline hover:text-amber-200">iPREF: Pravila preferansa ↗</a>
           <a href="https://www.ipref.com/pravila-sudjenja.html" target="_blank" rel="noopener" class="underline hover:text-amber-200">iPREF: Pravila suđenja (Dodatak) ↗</a>
@@ -716,35 +738,25 @@
     </div>
   </div>
 
+  <script src="./shared/rules.js"></script>
   <script>
     (() => {
+      const Rules = window.PreferansRules;
       // =========================================================================
       // 1. CONSTANTS (STRICTLY PER https://www.ipref.com/pravila-preferansa.html)
       // =========================================================================
-      const SUITS = ['PIK', 'KARO', 'HERC', 'TREF'];
-      const SUIT_META = {
-        PIK:  { symbol: '♠', name: 'Пик',  color: 'black', baseVal: 2, order: 1 },
-        KARO: { symbol: '♦', name: 'Каро', color: 'red',   baseVal: 3, order: 2 },
-        HERC: { symbol: '♥', name: 'Херц', color: 'red',   baseVal: 4, order: 3 },
-        TREF: { symbol: '♣', name: 'Треф', color: 'black', baseVal: 5, order: 4 }
-      };
-      const RANKS = ['7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-      const RANK_VAL = { '7': 0, '8': 1, '9': 2, '10': 3, 'J': 4, 'Q': 5, 'K': 6, 'A': 7 };
+      const SUITS = Rules.SUITS;
+      const SUIT_META = Rules.SUIT_META;
+      const RANKS = Rules.RANKS;
+      const RANK_VAL = Rules.RANK_VAL;
       // Seat order nadesno (counter-clockwise): Ти(0) -> Милан(1, десно) -> Јован(2, лево) -> Ти(0)
-      const PLAYERS = ['Ти', 'Милан', 'Јован'];
+      const PLAYERS = Rules.PLAYERS;
 
-      const GAME_TYPES = {
-        PIK:  { id: 'PIK',  name: 'Пик ♠',  base: 2, trump: 'PIK'  },
-        KARO: { id: 'KARO', name: 'Каро ♦', base: 3, trump: 'KARO' },
-        HERC: { id: 'HERC', name: 'Херц ♥', base: 4, trump: 'HERC' },
-        TREF: { id: 'TREF', name: 'Треф ♣', base: 5, trump: 'TREF' },
-        BETL: { id: 'BETL', name: 'Бетл',   base: 6, trump: null   },
-        SANS: { id: 'SANS', name: 'Санс',   base: 7, trump: null   }
-      };
-      const GAME_LIST = ['PIK', 'KARO', 'HERC', 'TREF', 'BETL', 'SANS'];
-      const BID_NAMES = { 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7' };
+      const GAME_TYPES = Rules.GAME_TYPES;
+      const GAME_LIST = Rules.GAME_LIST;
+      const BID_NAMES = Rules.BID_NAMES;
       // iPREF: samo kontra (×2) i rekontra (×4). Nista vise od toga ne postoji.
-      const KONTRA_LABELS = { 1: '', 2: 'КОНТРА ×2', 4: 'РЕКОНТРА ×4' };
+      const KONTRA_LABELS = Rules.KONTRA_LABELS;
 
       // Audio SFX
       let audioCtx = null;
@@ -800,7 +812,8 @@
       // Искључиво за соло/вежбу (мултиплејер собе аутоматски искључују ова подешавања)
       const soloAssistConfig = {
         beginnerMode: false,
-        detailedHistory: false
+        detailedHistory: false,
+        botDifficulty: 'standard' // 'easy' | 'standard' | 'hard'
       };
 
       const STORAGE_KEYS = {
@@ -874,7 +887,8 @@
               playedCardIds: hand.playedCardIds ? Array.from(hand.playedCardIds) : []
             },
             selectedDiscardIds: Array.from(selectedDiscardIds),
-            lastHandOdlazak
+            lastHandOdlazak,
+            lastSummary
           };
           localStorage.setItem(STORAGE_KEYS.activeMatch, JSON.stringify(payload));
         } catch (e) {}
@@ -884,18 +898,25 @@
         try { localStorage.removeItem(STORAGE_KEYS.activeMatch); } catch (e) {}
       }
 
+      let pendingRecoveryFlags = null;
+
       function loadActiveMatchState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEYS.activeMatch);
           if (!raw) return false;
           const p = JSON.parse(raw);
-          if (!p || !p.match || !p.hand || !Array.isArray(p.hand.hands) || p.hand.hands.length !== 3) return false;
-          match = p.match;
-          hand = p.hand;
-          hand.playedCardIds = new Set(Array.isArray(p.hand.playedCardIds) ? p.hand.playedCardIds : []);
-          selectedDiscardIds = new Set(Array.isArray(p.selectedDiscardIds) ? p.selectedDiscardIds : []);
-          lastHandOdlazak = p.lastHandOdlazak || null;
-          hand.trickResolving = false;
+          const norm = Rules.normalizeLoadedMatchPayload(p);
+          if (!norm) return false;
+          match = norm.match;
+          hand = norm.hand;
+          selectedDiscardIds = norm.selectedDiscardIds;
+          lastHandOdlazak = norm.lastHandOdlazak;
+          lastSummary = norm.lastSummary;
+          pendingRecoveryFlags = {
+            needsTrickResolve: norm.needsTrickResolve,
+            needsSummaryRestore: norm.needsSummaryRestore,
+            needsBotTalonTimer: norm.needsBotTalonTimer
+          };
           coachCache = { key: '', value: null };
           return true;
         } catch (e) {
@@ -1055,6 +1076,7 @@
             const s = JSON.parse(sRaw);
             if (typeof s.beginnerMode === 'boolean') soloAssistConfig.beginnerMode = s.beginnerMode;
             if (typeof s.detailedHistory === 'boolean') soloAssistConfig.detailedHistory = s.detailedHistory;
+            if (['easy', 'standard', 'hard'].includes(String(s.botDifficulty))) soloAssistConfig.botDifficulty = String(s.botDifficulty);
           }
           const sndRaw = localStorage.getItem(STORAGE_KEYS.sound);
           if (sndRaw === '0' || sndRaw === '1') {
@@ -1066,12 +1088,64 @@
       }
       loadPreferences();
 
+      const IS_MULTIPLAYER = false; // U Fazi 2 multiplejer sobe automatski postavljaju true i gase Undo/soloAssistConfig
+      const MAX_UNDO_STEPS = 25;
       let match = null;
       let hand = null;
       let botTimer = null;
       let selectedDiscardIds = new Set();
       let coachCache = { key: '', value: null };
       let lastHandOdlazak = null; // state for "odlazak u bulu" (odeljak 11)
+      let lastSummary = null; // persisted summary card for reload recovery when hand.phase === 'DONE'
+      let undoStack = [];
+
+      function clearUndoStack() {
+        undoStack = [];
+      }
+
+      function captureUndoSnapshot() {
+        if (IS_MULTIPLAYER || !hand || hand.phase === 'DONE') return;
+        try {
+          const snap = {
+            hand: JSON.parse(JSON.stringify({
+              ...hand,
+              playedCardIds: hand.playedCardIds ? Array.from(hand.playedCardIds) : []
+            })),
+            selectedDiscardIds: Array.from(selectedDiscardIds)
+          };
+          undoStack.push(snap);
+          if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+        } catch (e) {}
+      }
+
+      function updateUndoButton() {
+        const btn = document.getElementById('btn-undo-move');
+        if (!btn) return;
+        if (IS_MULTIPLAYER) {
+          btn.classList.add('hidden');
+          return;
+        }
+        btn.classList.remove('hidden');
+        const enabled = Boolean(hand && hand.phase !== 'DONE' && undoStack.length > 0);
+        btn.disabled = !enabled;
+        btn.className = enabled
+          ? 'px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/95 hover:bg-slate-700 text-amber-200 border-amber-400/50 cursor-pointer'
+          : 'px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/80 text-slate-400 border-slate-700 opacity-50 cursor-not-allowed';
+      }
+
+      function performSoloUndo() {
+        if (IS_MULTIPLAYER || !hand || hand.phase === 'DONE' || undoStack.length === 0) return false;
+        clearBotTimer();
+        const snap = undoStack.pop();
+        hand = snap.hand;
+        hand.playedCardIds = new Set(Array.isArray(hand.playedCardIds) ? hand.playedCardIds : []);
+        hand.trickResolving = false;
+        selectedDiscardIds = new Set(Array.isArray(snap.selectedDiscardIds) ? snap.selectedDiscardIds : []);
+        coachCache = { key: '', value: null };
+        sfx.bid();
+        renderAll();
+        return true;
+      }
 
       function clearBotTimer() {
         if (botTimer) {
@@ -1081,31 +1155,19 @@
       }
 
       function createDeck() {
-        const deck = [];
-        for (const suit of SUITS) {
-          for (const rank of RANKS) {
-            deck.push({ id: `${suit}_${rank}`, suit, rank, value: RANK_VAL[rank] });
-          }
-        }
-        for (let i = deck.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [deck[i], deck[j]] = [deck[j], deck[i]];
-        }
-        return deck;
+        return Rules.createShuffledDeck();
       }
 
       function sortHand(cards) {
-        const suitOrder = { PIK: 0, KARO: 1, TREF: 2, HERC: 3 };
-        return [...cards].sort((a, b) => {
-          if (suitOrder[a.suit] !== suitOrder[b.suit]) return suitOrder[a.suit] - suitOrder[b.suit];
-          return a.value - b.value;
-        });
+        return Rules.sortHand(cards);
       }
 
       function initMatch() {
         clearBotTimer();
+        clearUndoStack();
         clearActiveMatchState();
         lastHandOdlazak = null;
+        lastSummary = null;
         match = {
           startingBula: roomConfig.startingBula,
           refePerPlayer: roomConfig.refePerPlayer,
@@ -1129,7 +1191,9 @@
 
       function startNewHand() {
         clearBotTimer();
+        clearUndoStack();
         selectedDiscardIds.clear();
+        lastSummary = null;
         match.handNumber += 1;
         match.dealer = (match.dealer + 1) % 3;
         const forehand = (match.dealer + 1) % 3;
@@ -1202,132 +1266,55 @@
       }
 
       // =========================================================================
-      // 3. iPREF RULES HELPERS
+      // 3. iPREF RULES HELPERS (delegated to shared/rules.js)
       // =========================================================================
       function bidPriority(p) {
-        // Forehand = 2, Middle = 1, Dealer = 0
-        const dist = (p - hand.forehand + 3) % 3;
-        return 2 - dist;
+        return Rules.bidPriority(p, hand.forehand);
       }
 
       function canHold(p) {
-        if (hand.highestBidder === null || hand.highestBidder === p) return false;
-        if (hand.currentBid < 2) return false;
-        return bidPriority(p) > bidPriority(hand.highestBidder);
+        return Rules.canHold(hand, p);
       }
 
       function canRaiseRegular(p) {
-        if (hand.prijavaMode) return false;
-        if (hand.currentBid === 0) return true; // can open with 2
-        if (bidPriority(p) > bidPriority(hand.highestBidder)) return false; // iPREF od. 5: sa prednošću NIKAD ne podiže!
-        return hand.currentBid < 7;
+        return Rules.canRaiseRegular(hand, p);
       }
 
       function nextRegularBidValue() {
-        return hand.currentBid === 0 ? 2 : hand.currentBid + 1; // tačno za +1
+        return Rules.nextRegularBidValue(hand);
       }
 
       function canWriteRefe() {
-        // iPREF od. 10: nikad dok su nečije bule ispod 0 (0 ne smeta)
-        return match.bule.every(b => b >= 0);
+        return Rules.canWriteRefe(match.bule);
       }
 
       function tryWriteRefeAll() {
-        if (!canWriteRefe()) return { written: false, reason: 'Нечија була је испод 0' };
-        let any = false;
-        for (let i = 0; i < 3; i++) {
-          if (match.refeTotalWritten[i] < roomConfig.refePerPlayer) {
-            match.refeTotalWritten[i] += 1;
-            match.refeOpen[i] += 1;
-            any = true;
-          }
-        }
-        return { written: any, reason: any ? '' : 'Сви су потрошили лимит рефеа' };
+        return Rules.tryWriteRefeAll(match, roomConfig.refePerPlayer);
       }
 
       function getHandV(contractVal, kontraFactor, refeFactor) {
-        // iPREF od. 12: v = (vrednost kontrakta + 1 za igru) * 2 * faktor kontre (1, 2, 4) * faktor refea (1, 2)
-        return contractVal * 2 * kontraFactor * refeFactor;
+        return Rules.getHandV(contractVal, kontraFactor, refeFactor);
       }
 
       function getLegalMoveInfo(playerHand, trick, trumpSuit) {
-        if (!trick || trick.length === 0) {
-          return { legalCards: playerHand, reason: 'Твој излаз — одиграј било коју карту.' };
-        }
-        const leadSuit = trick[0].card.suit;
-        const leadMeta = SUIT_META[leadSuit];
-        const sameSuit = playerHand.filter(c => c.suit === leadSuit);
-        if (sameSuit.length > 0) {
-          return {
-            legalCards: sameSuit,
-            reason: `Тражена боја: ${leadMeta.name} ${leadMeta.symbol} — мораш одговорити ${leadMeta.name} ${leadMeta.symbol}.`
-          };
-        }
-        if (trumpSuit) {
-          const trumps = playerHand.filter(c => c.suit === trumpSuit);
-          if (trumps.length > 0) {
-            const tMeta = SUIT_META[trumpSuit];
-            return {
-              legalCards: trumps,
-              reason: `Немаш ${leadMeta.name} ${leadMeta.symbol} — мораш бацити адут (${tMeta.name} ${tMeta.symbol}).`
-            };
-          }
-        }
-        return {
-          legalCards: playerHand,
-          reason: `Немаш ${leadMeta.name} ${leadMeta.symbol}${trumpSuit ? ' ни адута' : ''} — можеш бацити било шта.`
-        };
+        return Rules.getLegalMoveInfo(playerHand, trick, trumpSuit);
       }
 
       function getLegalCards(playerHand, trick, trumpSuit) {
-        return getLegalMoveInfo(playerHand, trick, trumpSuit).legalCards;
+        return Rules.getLegalCards(playerHand, trick, trumpSuit);
       }
 
       function determineTrickWinner(trick, trumpSuit) {
-        const leadSuit = trick[0].card.suit;
-        let best = trick[0];
-        for (let i = 1; i < trick.length; i++) {
-          const curr = trick[i];
-          const bestIsTrump = trumpSuit && best.card.suit === trumpSuit;
-          const currIsTrump = trumpSuit && curr.card.suit === trumpSuit;
-          if (currIsTrump && !bestIsTrump) best = curr;
-          else if (currIsTrump && bestIsTrump && curr.card.value > best.card.value) best = curr;
-          else if (!bestIsTrump && curr.card.suit === leadSuit && curr.card.value > best.card.value) best = curr;
-        }
-        return best.player;
+        return Rules.determineTrickWinner(trick, trumpSuit);
       }
 
       // iPREF od. 15: rezultat = (supe upisane njemu) - (supe koje je on upisao drugima) + 10 * konacne bule
       function computeIprefResults() {
-        const R = [0, 0, 0];
-        for (let i = 0; i < 3; i++) {
-          let received = 0;
-          let given = 0;
-          for (let j = 0; j < 3; j++) {
-            if (i === j) continue;
-            received += match.supe[j][i];
-            given += match.supe[i][j];
-          }
-          R[i] = received - given + 10 * match.bule[i];
-        }
-        return R;
+        return Rules.computeIprefResults(match);
       }
 
       function rankPlayersIpref(results) {
-        const totalSupeGiven = [0, 1, 2].map(i =>
-          [0, 1, 2].reduce((s, j) => s + (i === j ? 0 : match.supe[i][j]), 0)
-        );
-        return [0, 1, 2].sort((a, b) => {
-          if (results[a] !== results[b]) return results[a] - results[b]; // manje je bolje
-          if (match.bule[a] !== match.bule[b]) return match.bule[a] - match.bule[b]; // manje bule bolje
-          if (results[0] === results[1] && results[1] === results[2]) {
-            if (totalSupeGiven[a] !== totalSupeGiven[b]) return totalSupeGiven[b] - totalSupeGiven[a];
-            return a - b;
-          }
-          if (match.supe[a][b] !== match.supe[b][a]) return match.supe[b][a] - match.supe[a][b];
-          if (totalSupeGiven[a] !== totalSupeGiven[b]) return totalSupeGiven[b] - totalSupeGiven[a];
-          return a - b;
-        });
+        return Rules.rankPlayersIpref(match, results);
       }
 
       // =========================================================================
@@ -1335,6 +1322,7 @@
       // =========================================================================
       function handleBidAction(player, action, value = null) {
         if (hand.phase !== 'BIDDING' || hand.turn !== player) return;
+        if (player === 0) captureUndoSnapshot();
         sfx.bid();
 
         if (!hand.prijavaMode) {
@@ -1348,12 +1336,12 @@
             hand.currentBid = value;
             hand.highestBidder = player;
             hand.bubbles[player] = String(value);
-            hand.bidHistory.push({ player, text: String(value), type: 'bid' });
+            hand.bidHistory.push({ player, text: String(value), type: 'bid', val: value });
           } else if (action === 'HOLD') {
             hand.hasSpokenRegular[player] = true;
             hand.highestBidder = player;
             hand.bubbles[player] = `Моје (${hand.currentBid})`;
-            hand.bidHistory.push({ player, text: `Моје (${hand.currentBid})`, type: 'hold' });
+            hand.bidHistory.push({ player, text: `Моје (${hand.currentBid})`, type: 'hold', val: hand.currentBid });
           } else if (action === 'IGRA' || action === 'PRIJAVA_BETL' || action === 'PRIJAVA_SANS') {
             hand.prijavaMode = true;
             hand.isHandGame = true;
@@ -1477,6 +1465,7 @@
 
       function handleIgraSuitChoice(player, suitOrWeak) {
         if (hand.phase !== 'IGRA_SUIT' || hand.turn !== player) return;
+        if (player === 0) captureUndoSnapshot();
         sfx.bid();
         if (suitOrWeak === 'WEAK') {
           hand.bubbles[player] = 'Слабија';
@@ -1501,6 +1490,7 @@
 
       function handleAllPassRefe() {
         hand.phase = 'DONE';
+        clearUndoStack();
         const res = tryWriteRefeAll();
         match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: res.written, refeReason: res.reason, bidHistory: hand.bidHistory.map(b => ({ ...b })), talonCards: [], isHandGame: false });
         const msg = res.written
@@ -1537,6 +1527,7 @@
 
       function humanTakeTalon() {
         if (hand.phase !== 'TALON_REVEAL' || hand.declarer !== 0) return;
+        captureUndoSnapshot();
         sfx.card();
         hand.hands[0] = sortHand([...hand.hands[0], ...hand.talon]);
         hand.phase = 'DISCARD';
@@ -1546,6 +1537,7 @@
 
       function humanConfirmDiscard() {
         if (hand.phase !== 'DISCARD' || selectedDiscardIds.size !== 2) return;
+        captureUndoSnapshot();
         sfx.card();
         const kept = [];
         const disc = [];
@@ -1567,6 +1559,7 @@
       }
 
       function declareGame(gameId) {
+        if (hand.phase === 'DECLARE' && hand.declarer === 0) captureUndoSnapshot();
         const g = GAME_TYPES[gameId];
         hand.gameType = gameId;
         hand.contractValue = g.base + (hand.isHandGame ? 1 : 0);
@@ -1614,6 +1607,7 @@
       // =========================================================================
       function handleFollowStatement(player, action) {
         if (hand.phase !== 'FOLLOW_STATEMENTS' || hand.turn !== player) return;
+        if (player === 0) captureUndoSnapshot();
         sfx.bid();
         const isFirstDef = hand.callIndex === 0;
         const firstDef = hand.callOrder[0];
@@ -1627,17 +1621,17 @@
           hand.following[player] = false;
           hand.callDecisions[player] = 'PASS';
           hand.bubbles[player] = 'Не пратим';
-        } else if (action === 'SAM' && firstPassed) {
+        } else if ((action === 'SAM' || action === 'MOZE') && firstPassed) {
           hand.following[player] = true;
           hand.callDecisions[player] = 'FOLLOW';
-          hand.bubbles[player] = 'Сам';
+          hand.bubbles[player] = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon) ? 'Сам' : 'Може';
           if (hand.isUnrefedPikTalon) {
             handleUnrefedPikNoKontra();
             return;
           }
           startPlayingPhase();
           return;
-        } else if (action === 'ZOVEM' && firstPassed && !hand.isUnrefedPikTalon) {
+        } else if (action === 'ZOVEM' && firstPassed && Rules.canUseZovem(hand.isUnrefedPikTalon)) {
           hand.following[player] = true;
           hand.callDecisions[player] = 'FOLLOW';
           hand.following[firstDef] = true;
@@ -1647,7 +1641,7 @@
           hand.bubbles[firstDef] = 'Позван';
           startPlayingPhase();
           return;
-        } else if (action === 'KONTRA' && firstPassed && !(hand.gameType === 'PIK' && hand.isHandGame)) {
+        } else if (action === 'KONTRA' && firstPassed && Rules.canGiveKontra(hand.gameType, hand.isHandGame)) {
           triggerKontra(player);
           return;
         }
@@ -1676,7 +1670,7 @@
         }
 
         // Игра-пик не дозвољава контру (odeljak 6 & 8)
-        if (hand.gameType === 'PIK' && hand.isHandGame) {
+        if (!Rules.canGiveKontra(hand.gameType, hand.isHandGame)) {
           if (f1 && f2) startPlayingPhase();
           else {
             const lone = f1 ? d1 : d2;
@@ -1701,17 +1695,17 @@
 
       function handleKontraRoundAction(player, action) {
         if (hand.phase !== 'KONTRA_ROUND' || hand.turn !== player) return;
+        if (player === 0) captureUndoSnapshot();
         sfx.bid();
-        const isIgraPik = hand.gameType === 'PIK' && hand.isHandGame;
-        const canKontra = !isIgraPik;
+        const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
         const followersCount = hand.callOrder.filter(p => hand.following[p]).length;
-        const loneFollower = followersCount === 1 && hand.gameType !== 'BETL';
+        const loneFollower = followersCount === 1 && Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
 
         if (action === 'KONTRA' && canKontra) {
           triggerKontra(player);
           return;
         }
-        if (action === 'ZOVEM' && loneFollower && !hand.isUnrefedPikTalon) {
+        if (action === 'ZOVEM' && loneFollower && Rules.canUseZovem(hand.isUnrefedPikTalon)) {
           const other = hand.callOrder.find(p => p !== player);
           hand.following[other] = true;
           hand.callDecisions[other] = 'INVITED';
@@ -1755,6 +1749,7 @@
 
       function handleRekontraDecision(player, doRekontra) {
         if (hand.phase !== 'REKONTRA_DECISION' || hand.turn !== player) return;
+        if (player === 0) captureUndoSnapshot();
         sfx.bid();
         if (doRekontra) {
           hand.kontraFactor = 4;
@@ -1770,6 +1765,7 @@
         const res = tryWriteRefeAll();
         if (res.written) {
           hand.phase = 'DONE';
+          clearUndoStack();
           match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: true, refeReason: 'Пик без контре', bidHistory: hand.bidHistory.map(b => ({ ...b })), talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [], isHandGame: hand.isHandGame });
           showSummaryModal(
             'Пик са талоном без контре',
@@ -1851,6 +1847,7 @@
         const legal = getLegalCards(pHand, hand.currentTrick, trump);
         if (!legal.some(c => c.id === cardId)) return;
 
+        if (player === 0) captureUndoSnapshot();
         sfx.card();
         hand.hands[player] = pHand.filter(c => c.id !== cardId);
         hand.playedCardIds.add(card.id);
@@ -1905,19 +1902,9 @@
         sfx.trick();
 
         // iPREF od. 9: Rani kraj!
-        if (hand.gameType === 'BETL' && hand.tricksWon[hand.declarer] >= 1) {
-          finishHandAndScore('Бетл стаје — одигравач је однео штих');
-          return;
-        }
-        const defTricks = hand.activePlayers
-          .filter(p => p !== hand.declarer)
-          .reduce((s, p) => s + hand.tricksWon[p], 0);
-        if (hand.gameType !== 'BETL' && defTricks >= 5) {
-          finishHandAndScore('Рани крај — пратиоци су стигли до 5 штихова');
-          return;
-        }
-        if (hand.trickNumber >= 10) {
-          finishHandAndScore('');
+        const early = Rules.checkEarlyHandEnd(hand.gameType, hand.declarer, hand.activePlayers, hand.tricksWon, hand.trickNumber);
+        if (early.ended) {
+          finishHandAndScore(early.reason);
           return;
         }
 
@@ -1931,21 +1918,10 @@
       // Ponuda (odeljak 9)
       function startHumanOffer(type, targetTricks = null) {
         if (hand.phase !== 'PLAYING' || hand.declarer !== 0 || hand.trickResolving) return;
+        captureUndoSnapshot();
         sfx.bid();
-        const defenders = hand.activePlayers.filter(p => p !== 0);
         const openCards = (type === 'ALL' || type === 'NO_FALL');
-        let respondents;
-        if (type === 'ALL') {
-          respondents = [...defenders];
-        } else if (hand.kontraGiver !== null) {
-          respondents = [hand.kontraGiver];
-        } else if (hand.inviter !== null) {
-          respondents = [hand.inviter];
-        } else if (defenders.length === 1) {
-          respondents = [defenders[0]];
-        } else {
-          respondents = [...defenders];
-        }
+        const respondents = Rules.getOfferRespondents(type, 0, hand.activePlayers, hand.kontraGiver, hand.inviter);
         hand.offer = { type, targetTricks, openCards, respondents, respIndex: 0 };
         hand.phase = 'OFFER_RESPONSE';
         hand.turn = respondents[0];
@@ -1956,6 +1932,7 @@
 
       function handleOfferResponse(player, accept) {
         if (hand.phase !== 'OFFER_RESPONSE' || hand.turn !== player) return;
+        if (player === 0) captureUndoSnapshot();
         sfx.bid();
         if (!accept) {
           hand.bubbles[player] = 'Одбијам понуду';
@@ -1984,43 +1961,25 @@
         // Accepted by everyone!
         const offer = hand.offer;
         hand.offer = null;
-        if (offer.type === 'ALL') {
-          const remaining = 10 - (hand.tricksWon[0] + hand.tricksWon[1] + hand.tricksWon[2]);
-          hand.tricksWon[hand.declarer] += remaining;
-        } else if (offer.type === 'NO_FALL') {
-          // Betl passed: 0 tricks to declarer
-          hand.tricksWon[hand.declarer] = 0;
-        } else if (offer.type === 'TRICKS') {
-          const holder = hand.inviter !== null ? hand.inviter : hand.activePlayers.find(p => p !== hand.declarer);
-          const otherDef = hand.activePlayers.find(p => p !== hand.declarer && p !== holder);
-          hand.tricksWon[holder] = offer.targetTricks;
-          if (otherDef !== undefined) hand.tricksWon[otherDef] = 0;
-          hand.tricksWon[hand.declarer] = 10 - offer.targetTricks;
-        }
+        Rules.applyAcceptedOfferTricks(hand, offer);
         finishHandAndScore('Понуда прихваћена');
       }
 
       // =========================================================================
       // 8. SCORING (iPREF od. 11, 12, 13, 14, 15) & ODLAZAK U BULU
       // =========================================================================
-      function applyBulaPassWithCap(declarer, rawV, defenderFalls) {
-        // iPREF od. 12: Proverava se zbir posle ruke (uključujući padove pratilaca iz iste ruke)
-        const sumWithFalls = match.bule[0] + match.bule[1] + match.bule[2] + defenderFalls.length * rawV;
-        const maxReduction = Math.max(0, sumWithFalls); // Zbir nikad ne ide ispod 0
-        const appliedReduction = Math.min(rawV, maxReduction);
-        const isCapped = appliedReduction < rawV;
-        match.bule[declarer] -= appliedReduction;
-        return { appliedReduction, isCapped };
+      function applyBulaPassWithCap(declarer, rawV) {
+        // iPREF od. 12: Zbir bula nikad ne ide ispod 0 (padovi pratilaca iz ove ruke su već uračunati u match.bule)
+        return Rules.applyBulaPassWithCap(match.bule, declarer, rawV);
       }
 
       function finishHandNoPlay(note = 'Нико не прати') {
         hand.phase = 'DONE';
+        clearUndoStack();
         const decl = hand.declarer;
-        const refeFactor = hand.isRefeHand ? 2 : 1;
-        const rawV = getHandV(hand.contractValue, 1, refeFactor);
-        if (hand.isRefeHand && match.refeOpen[decl] > 0) match.refeOpen[decl] -= 1;
-
-        const cap = applyBulaPassWithCap(decl, rawV, []);
+        const res = Rules.scoreNoPlayHand(match, hand);
+        const rawV = res.rawV;
+        const cap = res.cap;
         const gName = GAME_TYPES[hand.gameType].name + (hand.isHandGame ? ' (игра)' : '');
         match.history.unshift({
           handNumber: match.handNumber,
@@ -2060,122 +2019,44 @@
 
       function finishHandAndScore(note = '') {
         hand.phase = 'DONE';
+        clearUndoStack();
         const decl = hand.declarer;
         const g = GAME_TYPES[hand.gameType];
-        const refeFactor = hand.isRefeHand ? 2 : 1;
-        const kontraFactor = hand.kontraFactor;
-        const rawV = getHandV(hand.contractValue, kontraFactor, refeFactor);
-
-        if (hand.isRefeHand && match.refeOpen[decl] > 0) match.refeOpen[decl] -= 1;
-
-        const declTricks = hand.tricksWon[decl];
-        const defenders = hand.activePlayers.filter(p => p !== decl);
-        const totalDefTricks = defenders.reduce((s, p) => s + hand.tricksWon[p], 0);
-        const isTwoPlayer = defenders.length === 1;
-        const isBetl = hand.gameType === 'BETL';
-        const declPassed = isBetl ? (declTricks === 0) : (declTricks >= 6);
-
-        // Determine defender falls (odeljak 11)
-        const fallenDefenders = [];
-        if (isBetl) {
-          if (declPassed && kontraFactor > 1 && hand.kontraGiver !== null) {
-            fallenDefenders.push(hand.kontraGiver);
-          }
-        } else if (declPassed) {
-          if (kontraFactor > 1 && hand.kontraGiver !== null) {
-            // Kontra giver falls because defenders didn't reach 5
-            fallenDefenders.push(hand.kontraGiver);
-          } else if (hand.inviter !== null) {
-            if (totalDefTricks < 4) fallenDefenders.push(hand.inviter);
-          } else if (isTwoPlayer) {
-            if (hand.tricksWon[defenders[0]] < 2) fallenDefenders.push(defenders[0]);
-          } else {
-            if (totalDefTricks < 4) {
-              defenders.forEach(d => {
-                if (hand.tricksWon[d] < 2) fallenDefenders.push(d);
-              });
-            }
-          }
-        }
+        const scored = Rules.scorePlayedHand(match, hand);
+        const {
+          rawV,
+          refeFactor,
+          kontraFactor,
+          declTricks,
+          defenders,
+          isBetl,
+          declPassed,
+          fallenDefenders,
+          capInfo,
+          handSupeEntries,
+          odlazakEligible
+        } = scored;
 
         const lines = [];
-        // Apply defender falls first (odeljak 12: pad je uvek v)
+        if (declPassed) {
+          lines.push(`<div class="flex justify-between"><span>Пролаз (${PLAYERS[decl]}):</span><strong class="text-emerald-400">−${capInfo.appliedReduction}${capInfo.isCapped ? ' (ограничено до 0)' : ''}</strong></div>`);
+        } else {
+          lines.push(`<div class="flex justify-between"><span>Пад одигравача (${PLAYERS[decl]}):</span><strong class="text-rose-400">+${rawV} на булу</strong></div>`);
+        }
         fallenDefenders.forEach(d => {
-          match.bule[d] += rawV;
           const reason = kontraFactor > 1 ? 'контра' : hand.inviter !== null ? 'звао' : 'пратилац';
           lines.push(`<div class="flex justify-between"><span>Пад (${PLAYERS[d]} — ${reason}):</span><strong class="text-rose-400">+${rawV} на булу</strong></div>`);
         });
-
-        let appliedUnit = rawV;
-        let capInfo = { appliedReduction: rawV, isCapped: false };
-
-        if (declPassed) {
-          capInfo = applyBulaPassWithCap(decl, rawV, fallenDefenders);
-          appliedUnit = capInfo.appliedReduction;
-          lines.unshift(`<div class="flex justify-between"><span>Пролаз (${PLAYERS[decl]}):</span><strong class="text-emerald-400">−${capInfo.appliedReduction}${capInfo.isCapped ? ' (ограничено до 0)' : ''}</strong></div>`);
+        if (isBetl && declPassed) {
+          lines.push(`<div class="flex justify-between"><span>Супе (Бетл пролаз):</span><strong class="text-slate-400">0</strong></div>`);
         } else {
-          match.bule[decl] += rawV;
-          lines.unshift(`<div class="flex justify-between"><span>Пад одигравача (${PLAYERS[decl]}):</span><strong class="text-rose-400">+${rawV} на булу</strong></div>`);
+          handSupeEntries.forEach(entry => {
+            const trickSuffix = entry.tricks !== null && entry.tricks !== undefined ? `, ${entry.tricks} шт.` : '';
+            lines.push(`<div class="flex justify-between"><span>Супе (${PLAYERS[entry.writer]} → ${PLAYERS[decl]}${trickSuffix}):</span><strong class="text-amber-300">+${entry.amount}</strong></div>`);
+          });
         }
 
-        // Track supe added in THIS hand for potential odlazak u bulu
-        const handSupeEntries = []; // [{ writer, amount }]
-        if (isBetl) {
-          if (!declPassed) {
-            const perDef = (hand.isHandGame ? 70 : 60) * refeFactor;
-            if (kontraFactor > 1 && hand.kontraGiver !== null) {
-              // iPREF od. 13: supe piše samo davalac kontre za oba pratioca (dvostruko) × faktor kontre × faktor refea
-              const pts = perDef * 2 * kontraFactor;
-              match.supe[hand.kontraGiver][decl] += pts;
-              handSupeEntries.push({ writer: hand.kontraGiver, amount: pts });
-              lines.push(`<div class="flex justify-between"><span>Супе (${PLAYERS[hand.kontraGiver]} → ${PLAYERS[decl]}):</span><strong class="text-amber-300">+${pts}</strong></div>`);
-            } else {
-              defenders.forEach(d => {
-                match.supe[d][decl] += perDef;
-                handSupeEntries.push({ writer: d, amount: perDef });
-                lines.push(`<div class="flex justify-between"><span>Супе (${PLAYERS[d]} → ${PLAYERS[decl]}):</span><strong class="text-amber-300">+${perDef}</strong></div>`);
-              });
-            }
-          } else {
-            lines.push(`<div class="flex justify-between"><span>Супе (Бетл пролаз):</span><strong class="text-slate-400">0</strong></div>`);
-          }
-        } else {
-          // Trump & Sans: štihovi × v (ili ograničeni iznos ako je kraj partije)
-          const unitForSupe = declPassed ? appliedUnit : rawV;
-          if (kontraFactor > 1 && hand.kontraGiver !== null) {
-            const pts = totalDefTricks * unitForSupe;
-            if (pts > 0) {
-              match.supe[hand.kontraGiver][decl] += pts;
-              handSupeEntries.push({ writer: hand.kontraGiver, amount: pts });
-              lines.push(`<div class="flex justify-between"><span>Супе (${PLAYERS[hand.kontraGiver]} → ${PLAYERS[decl]}, ${totalDefTricks} шт.):</span><strong class="text-amber-300">+${pts}</strong></div>`);
-            }
-          } else if (hand.inviter !== null) {
-            const pts = totalDefTricks * unitForSupe;
-            if (pts > 0) {
-              match.supe[hand.inviter][decl] += pts;
-              handSupeEntries.push({ writer: hand.inviter, amount: pts });
-              lines.push(`<div class="flex justify-between"><span>Супе (${PLAYERS[hand.inviter]} → ${PLAYERS[decl]}, ${totalDefTricks} шт.):</span><strong class="text-amber-300">+${pts}</strong></div>`);
-            }
-          } else {
-            defenders.forEach(d => {
-              const t = hand.tricksWon[d];
-              if (t > 0) {
-                const pts = t * unitForSupe;
-                match.supe[d][decl] += pts;
-                handSupeEntries.push({ writer: d, amount: pts });
-                lines.push(`<div class="flex justify-between"><span>Супе (${PLAYERS[d]} → ${PLAYERS[decl]}, ${t} шт.):</span><strong class="text-amber-300">+${pts}</strong></div>`);
-              }
-            });
-          }
-        }
-
-        // Odlazak u bulu eligibility (odeljak 11): tačno 1 pali pratilac i postoji drugi pratilac u igri
-        lastHandOdlazak = null;
-        if (fallenDefenders.length === 1 && defenders.length === 2) {
-          const fallen = fallenDefenders[0];
-          const otherDef = defenders.find(p => p !== fallen);
-          lastHandOdlazak = { fallen, otherDef, decl, v: rawV, supeEntries: handSupeEntries, taken: false };
-        }
+        lastHandOdlazak = odlazakEligible;
 
         const invitedPlayer = [0, 1, 2].find(p => hand.callDecisions[p] === 'INVITED');
         const gLabel = `${g.name}${hand.isHandGame ? ' (игра)' : ''}${hand.isRefeHand ? ' • Рефе' : ''}${kontraFactor > 1 ? ' • ' + KONTRA_LABELS[kontraFactor] : ''}`;
@@ -2219,32 +2100,20 @@
         checkMatchEndOrShow(html, 'Резултат руке', declPassed ? 'ПРОЛАЗ' : 'ПАД', declPassed);
       }
 
-      function executeOdlazakUBulu() {
-        if (!lastHandOdlazak || lastHandOdlazak.taken) return;
-        const { fallen, otherDef, decl, v, supeEntries } = lastHandOdlazak;
-        match.bule[fallen] -= v;
-        match.bule[otherDef] += v;
-        supeEntries.forEach(entry => {
-          match.supe[entry.writer][decl] -= entry.amount;
-          match.supe[otherDef][decl] += entry.amount;
-        });
-        lastHandOdlazak.taken = true;
-        sfx.bid();
-        renderScoreboard();
-        const extra = document.getElementById('summary-extra-actions');
-        extra.innerHTML = `<div class="text-xs text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 rounded-lg px-3 py-2 text-center font-medium">
-          ${PLAYERS[otherDef]} је преузео пад од ${PLAYERS[fallen]} (${v} була и супе те руке).
-        </div>`;
-      }
-
-      function checkMatchEndOrShow(handHtml, title, badgeText, isPass) {
-        const bulaSum = match.bule[0] + match.bule[1] + match.bule[2];
+      function renderSummaryOdlazakArea() {
         const extraEl = document.getElementById('summary-extra-actions');
+        if (!extraEl) return;
         extraEl.innerHTML = '';
         extraEl.classList.add('hidden');
+        const bulaSum = match.bule[0] + match.bule[1] + match.bule[2];
+        if (!lastHandOdlazak || lastHandOdlazak.otherDef !== 0) return;
 
-        // Odlazak u bulu button if human is the other defender who can take the bot's fall
-        if (lastHandOdlazak && lastHandOdlazak.otherDef === 0 && bulaSum > 0) {
+        if (lastHandOdlazak.taken) {
+          extraEl.classList.remove('hidden');
+          extraEl.innerHTML = `<div class="text-xs text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 rounded-lg px-3 py-2 text-center font-medium">
+            ${PLAYERS[lastHandOdlazak.otherDef]} је преузео пад од ${PLAYERS[lastHandOdlazak.fallen]} (${lastHandOdlazak.v} була и супе те руке).
+          </div>`;
+        } else if (bulaSum > 0) {
           extraEl.classList.remove('hidden');
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -2253,6 +2122,18 @@
           btn.addEventListener('click', executeOdlazakUBulu);
           extraEl.appendChild(btn);
         }
+      }
+
+      function executeOdlazakUBulu() {
+        if (!Rules.applyOdlazakUBulu(match, lastHandOdlazak)) return;
+        sfx.bid();
+        renderSummaryOdlazakArea();
+        renderAll();
+      }
+
+      function checkMatchEndOrShow(handHtml, title, badgeText, isPass) {
+        const bulaSum = match.bule[0] + match.bule[1] + match.bule[2];
+        renderSummaryOdlazakArea();
 
         if (bulaSum <= 0) {
           match.over = true;
@@ -2330,6 +2211,60 @@
         return { suit: bestSuit, score: bestScore };
       }
 
+      function getBotDifficultyProfile() {
+        const diff = soloAssistConfig.botDifficulty || 'standard';
+        if (diff === 'easy') {
+          return {
+            level: 'easy',
+            bidTrials: 14,
+            betlSansTrials: 16,
+            talonTrials: 12,
+            defTrials: 18,
+            useSmartDiscard: false,
+            canRekontra: false,
+            playMcTrials: 0,
+            easyMistakeChance: 0.24,
+            kontraProbThreshold: 80
+          };
+        }
+        if (diff === 'hard') {
+          return {
+            level: 'hard',
+            bidTrials: 60,
+            betlSansTrials: 64,
+            talonTrials: 44,
+            defTrials: 72,
+            useSmartDiscard: true,
+            canRekontra: true,
+            playMcTrials: 16,
+            easyMistakeChance: 0,
+            kontraProbThreshold: 68
+          };
+        }
+        return {
+          level: 'standard',
+          bidTrials: 36,
+          betlSansTrials: 40,
+          talonTrials: 30,
+          defTrials: 48,
+          useSmartDiscard: false,
+          canRekontra: false,
+          playMcTrials: 0,
+          easyMistakeChance: 0,
+          kontraProbThreshold: 72
+        };
+      }
+
+      function botRekontraDecision(p) {
+        const prof = getBotDifficultyProfile();
+        if (!prof.canRekontra) {
+          handleRekontraDecision(p, false);
+          return;
+        }
+        const sim = mcSimulateAsDeclarer(hand.hands[p], hand.gameType, false, 44);
+        handleRekontraDecision(p, sim.winProb >= 84);
+      }
+
       function scheduleBotIfNeeded() {
         clearBotTimer();
         if (!hand || hand.phase === 'DONE' || hand.trickResolving) return;
@@ -2344,7 +2279,7 @@
           else if (hand.phase === 'DECLARE') botDeclareAfterHandGame(p);
           else if (hand.phase === 'FOLLOW_STATEMENTS') botFollowStatement(p);
           else if (hand.phase === 'KONTRA_ROUND') botKontraRound(p);
-          else if (hand.phase === 'REKONTRA_DECISION') handleRekontraDecision(p, false);
+          else if (hand.phase === 'REKONTRA_DECISION') botRekontraDecision(p);
           else if (hand.phase === 'PLAYING') botPlayCard(p);
           else if (hand.phase === 'OFFER_RESPONSE') botRespondOffer(p);
         }, delay);
@@ -2355,140 +2290,31 @@
       // 4 cards: A/K + 3, or Q J/10 + 2
       // 5+ cards: A x x x x (or K/Q + 4, or 6+ cards)
       function hasTruthfulSuitStrength(cards, suit) {
-        const sc = cards.filter(c => c.suit === suit);
-        if (sc.length < 3) return false;
-        const r = new Set(sc.map(c => c.rank));
-        if (sc.length >= 6) return true;
-        if (sc.length === 5) return r.has('A') || r.has('K') || r.has('Q');
-        if (sc.length === 4) return r.has('A') || r.has('K') || (r.has('Q') && (r.has('J') || r.has('10')));
-        // Exactly 3 cards: strictly A J x (or A Q x / A K x) OR K Q x
-        return (r.has('A') && (r.has('K') || r.has('Q') || r.has('J'))) || (r.has('K') && r.has('Q'));
+        return Rules.hasTruthfulSuitStrength(cards, suit);
       }
 
       // Exact iPREF DODATAK trump trick counter (higher missing trumps fall descending)
       function countTrumpTricks(cards, trump) {
-        if (!trump) return 0;
-        const myTrumps = cards.filter(c => c.suit === trump).map(c => c.value).sort((a, b) => a - b);
-        if (myTrumps.length === 0) return 0;
-        const missing = [7, 6, 5, 4, 3, 2, 1, 0].filter(v => !myTrumps.includes(v));
-        let tricks = 0;
-        for (const m of missing) {
-          if (myTrumps.length === 0) break;
-          const beatIdx = myTrumps.findIndex(v => v > m);
-          if (beatIdx !== -1) {
-            myTrumps.splice(beatIdx, 1);
-            tricks++;
-          } else {
-            myTrumps.shift();
-          }
-        }
-        tricks += myTrumps.length;
-        return tricks;
+        return Rules.countTrumpTricks(cards, trump);
       }
 
       // Exact iPREF DODATAK rezon evaluation for following
       function evaluateFollowRezoni(cards, gameType, seat, firstDefenderFollowed) {
-        const trump = GAME_TYPES[gameType].trump;
-        const isSans = gameType === 'SANS';
-        const trumpCards = trump ? cards.filter(c => c.suit === trump) : [];
-        const trumpTricks = trump ? countTrumpTricks(cards, trump) : 0;
-        const boughtTalon = (hand && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon : [];
-
-        let sideRezoni = 0;
-        let aceShortCount = 0; // Aces in suits <= 4 cards
-        let hasAceSideRezon = false;
-
-        for (const s of SUITS) {
-          if (s === trump) continue;
-          const sc = cards.filter(c => c.suit === s);
-          const hasA = sc.some(c => c.rank === 'A');
-          const hasK = sc.some(c => c.rank === 'K');
-          if (hasA && sc.length <= 4) aceShortCount++;
-          if (hasA || (hasK && sc.length >= 2)) {
-            if (hasA) hasAceSideRezon = true;
-            const topVal = hasA ? 7 : 6;
-            const declBoughtSmaller = boughtTalon.some(t => t.suit === s && t.value < topVal);
-            const val = (isSans || sc.length <= 3 || declBoughtSmaller) ? 1.0 : 0.5;
-            sideRezoni += val;
-          }
-        }
-
-        const totalRezoni = +(trumpTricks + sideRezoni).toFixed(1);
-        const declSeat = hand ? hand.declarer : 2;
-        const isFirstDef = seat === (declSeat + 1) % 3;
-        const isSecondDef = seat === (declSeat + 2) % 3;
-
-        const twoShortAces = aceShortCount >= 2;
-        const fourPlusTrumps = trump && trumpCards.length >= 4;
-        const aqInBoughtDouble = (
-          boughtTalon.length === 2 &&
-          boughtTalon[0].suit === boughtTalon[1].suit &&
-          boughtTalon[0].suit !== trump &&
-          cards.some(c => c.suit === boughtTalon[0].suit && c.rank === 'A') &&
-          cards.some(c => c.suit === boughtTalon[0].suit && c.rank === 'Q')
-        );
-        const noTrumpBlock = trump && trumpCards.length === 0 && !twoShortAces && !aqInBoughtDouble;
-
-        let hasValidRezon = false;
-        let ruleSummary = '';
-
-        if (isSecondDef && !firstDefenderFollowed) {
-          hasValidRezon = true;
-          ruleSummary = 'Први пратилац није дошао, па као други можеш пратити/звати слободно.';
-        } else if (noTrumpBlock) {
-          hasValidRezon = false;
-          ruleSummary = 'Без иједног адута потребна су бар 2 кеца (у бојама до 4 карте).';
-        } else if (twoShortAces) {
-          hasValidRezon = true;
-          ruleSummary = 'Имаш 2 кеца у кратким бојама (≤4 карте) — увек довољан резон.';
-        } else if (fourPlusTrumps) {
-          hasValidRezon = true;
-          ruleSummary = `Имаш ${trumpCards.length} адута (4+ је увек довољан резон).`;
-        } else if (aqInBoughtDouble) {
-          hasValidRezon = true;
-          ruleSummary = 'Имаш A-Q у боји где је одигравач купио 2 карте — довољан резон.';
-        } else if (isFirstDef || isSans) {
-          hasValidRezon = totalRezoni >= 2;
-          ruleSummary = isSans
-            ? `Санс: ${totalRezoni} рез. (потребно ≥ 2 резона).`
-            : `Први пратилац: ${totalRezoni} рез. (${trumpTricks} ад. + ${sideRezoni} боч.; потребно ≥ 2).`;
-        } else {
-          // Second defender when first followed in trump game
-          hasValidRezon = totalRezoni >= 3 || trumpTricks >= 2 || (trumpTricks >= 1 && hasAceSideRezon);
-          ruleSummary = `Други пратилац (кад први прати): ${totalRezoni} рез. (${trumpTricks} ад. + ${sideRezoni} боч.; потребно ≥ 3 рез., 2 ад. штиха или 1 ад. + А).`;
-        }
-
-        return { totalRezoni, trumpTricks, sideRezoni, aceShortCount, trumpCount: trumpCards.length, hasValidRezon, ruleSummary };
+        return Rules.evaluateFollowRezoni(cards, gameType, seat, firstDefenderFollowed, hand);
       }
 
       function hasTruthfulBetlShape(cards) {
-        const highAK = cards.filter(c => c.rank === 'A' || c.rank === 'K').length;
-        if (highAK > 1) return false;
-        for (const s of SUITS) {
-          const sc = cards.filter(c => c.suit === s).sort((a, b) => a.value - b.value);
-          if (sc.length === 1 && sc[0].value >= 4) return false; // bare J/Q/K/A
-          if (sc.length === 2 && sc[0].value >= 3) return false; // unprotected 10+ pair
-        }
-        return true;
+        return Rules.hasTruthfulBetlShape(cards);
       }
 
       function hasTruthfulSansShape(cards) {
-        const aces = cards.filter(c => c.rank === 'A').length;
-        const kings = cards.filter(c => c.rank === 'K').length;
-        let stoppedSuits = 0;
-        for (const s of SUITS) {
-          const sc = cards.filter(c => c.suit === s);
-          const hasA = sc.some(c => c.rank === 'A');
-          const hasK = sc.some(c => c.rank === 'K');
-          const hasQ = sc.some(c => c.rank === 'Q');
-          if (hasA || (hasK && sc.length >= 2) || (hasQ && sc.length >= 3)) stoppedSuits++;
-        }
-        return (aces >= 3 || (aces >= 2 && kings >= 2)) && stoppedSuits >= 3;
+        return Rules.hasTruthfulSansShape(cards);
       }
 
       function computeBotBidPlan(p) {
+        const prof = getBotDifficultyProfile();
         if (!hand.botBidPlans) hand.botBidPlans = {};
-        if (hand.botBidPlans[p]) return hand.botBidPlans[p];
+        if (hand.botBidPlans[p] && hand.botBidPlans[p]._level === prof.level) return hand.botBidPlans[p];
 
         const cards = hand.hands[p];
         let maxBid = 0;
@@ -2497,7 +2323,7 @@
 
         for (const suit of SUITS) {
           if (!hasTruthfulSuitStrength(cards, suit)) continue;
-          const sim = mcSimulateAsDeclarer(cards, suit, true, 36);
+          const sim = mcSimulateAsDeclarer(cards, suit, true, prof.bidTrials);
           const baseVal = GAME_TYPES[suit].base;
           if (sim.winProb >= 52) {
             truthfulGames.push({ gameId: suit, baseVal, winProb: sim.winProb, avgTricks: sim.avgTricks });
@@ -2508,7 +2334,7 @@
         }
 
         if (hasTruthfulBetlShape(cards)) {
-          const sim = mcSimulateAsDeclarer(cards, 'BETL', true, 40);
+          const sim = mcSimulateAsDeclarer(cards, 'BETL', true, prof.betlSansTrials);
           if (sim.winProb >= 62) {
             truthfulGames.push({ gameId: 'BETL', baseVal: 6, winProb: sim.winProb, avgTricks: sim.avgTricks });
             if (6 > maxBid) maxBid = 6;
@@ -2516,14 +2342,14 @@
         }
 
         if (hasTruthfulSansShape(cards)) {
-          const sim = mcSimulateAsDeclarer(cards, 'SANS', true, 40);
+          const sim = mcSimulateAsDeclarer(cards, 'SANS', true, prof.betlSansTrials);
           if (sim.winProb >= 62) {
             truthfulGames.push({ gameId: 'SANS', baseVal: 7, winProb: sim.winProb, avgTricks: sim.avgTricks });
             if (7 > maxBid) maxBid = 7;
           }
         }
 
-        const plan = { maxBid, canOpenAtTwo, truthfulGames };
+        const plan = { maxBid, canOpenAtTwo, truthfulGames, _level: prof.level };
         hand.botBidPlans[p] = plan;
         return plan;
       }
@@ -2559,20 +2385,21 @@
 
       function botIgraSuit(p) {
         const cards = hand.hands[p];
-        const minOrder = hand.prijavaBestSuit ? SUIT_META[hand.prijavaBestSuit].order : 0;
+        const avail = Rules.getAvailableIgraSuits(hand);
         let chosen = null;
         let bestScore = -1;
-        for (const s of SUITS) {
-          if (SUIT_META[s].order <= minOrder) continue;
+        for (const s of avail.suits) {
           if (!hasTruthfulSuitStrength(cards, s)) continue;
           const sc = evaluateSuitStrength(cards, s);
           if (sc > bestScore) { bestScore = sc; chosen = s; }
         }
         if (chosen) handleIgraSuitChoice(p, chosen);
-        else handleIgraSuitChoice(p, 'WEAK');
+        else if (avail.canSayWeak) handleIgraSuitChoice(p, 'WEAK');
+        else handleIgraSuitChoice(p, avail.suits[0] || 'KARO');
       }
 
       function botTakeTalonAndDeclare(p) {
+        const prof = getBotDifficultyProfile();
         const all12 = [...hand.hands[p], ...hand.talon];
         const validGames = GAME_LIST.filter(g => GAME_TYPES[g].base >= hand.currentBid);
         let chosenGame = validGames[0];
@@ -2583,17 +2410,22 @@
           if (GAME_TYPES[g].trump && !hasTruthfulSuitStrength(all12, g) && validGames.some(vg => GAME_TYPES[vg].trump && hasTruthfulSuitStrength(all12, vg))) {
             continue;
           }
-          const isBetl = g === 'BETL';
-          const trump = GAME_TYPES[g].trump;
-          const ranked = [...all12].sort((a, b) => {
-            if (isBetl) return b.value - a.value;
-            const aT = a.suit === trump ? 100 : 0;
-            const bT = b.suit === trump ? 100 : 0;
-            if (aT !== bT) return aT - bT;
-            return a.value - b.value;
-          });
-          const sim10 = ranked.slice(2);
-          const sim = mcSimulateAsDeclarer(sim10, g, false, 30);
+          let sim10;
+          if (prof.useSmartDiscard) {
+            sim10 = mcSmartDiscard(all12, g);
+          } else {
+            const isBetl = g === 'BETL';
+            const trump = GAME_TYPES[g].trump;
+            const ranked = [...all12].sort((a, b) => {
+              if (isBetl) return b.value - a.value;
+              const aT = a.suit === trump ? 100 : 0;
+              const bT = b.suit === trump ? 100 : 0;
+              if (aT !== bT) return aT - bT;
+              return a.value - b.value;
+            });
+            sim10 = ranked.slice(2);
+          }
+          const sim = mcSimulateAsDeclarer(sim10, g, false, prof.talonTrials);
           if (sim.winProb > bestWinProb || (sim.winProb === bestWinProb && sim.avgTricks > bestAvg)) {
             bestWinProb = sim.winProb;
             bestAvg = sim.avgTricks;
@@ -2601,18 +2433,25 @@
           }
         }
 
-        const isBetl = chosenGame === 'BETL';
-        const trump = GAME_TYPES[chosenGame].trump;
-        const ranked = [...all12].sort((a, b) => {
-          if (isBetl) return b.value - a.value;
-          const aT = a.suit === trump ? 100 : 0;
-          const bT = b.suit === trump ? 100 : 0;
-          if (aT !== bT) return aT - bT;
-          return a.value - b.value;
-        });
-        const toDiscard = new Set([ranked[0].id, ranked[1].id]);
-        hand.discarded = all12.filter(c => toDiscard.has(c.id));
-        hand.hands[p] = sortHand(all12.filter(c => !toDiscard.has(c.id)));
+        if (prof.useSmartDiscard) {
+          const kept10 = mcSmartDiscard(all12, chosenGame);
+          const keptIds = new Set(kept10.map(c => c.id));
+          hand.discarded = all12.filter(c => !keptIds.has(c.id));
+          hand.hands[p] = sortHand(kept10);
+        } else {
+          const isBetl = chosenGame === 'BETL';
+          const trump = GAME_TYPES[chosenGame].trump;
+          const ranked = [...all12].sort((a, b) => {
+            if (isBetl) return b.value - a.value;
+            const aT = a.suit === trump ? 100 : 0;
+            const bT = b.suit === trump ? 100 : 0;
+            if (aT !== bT) return aT - bT;
+            return a.value - b.value;
+          });
+          const toDiscard = new Set([ranked[0].id, ranked[1].id]);
+          hand.discarded = all12.filter(c => toDiscard.has(c.id));
+          hand.hands[p] = sortHand(all12.filter(c => !toDiscard.has(c.id)));
+        }
         declareGame(chosenGame);
       }
 
@@ -2622,19 +2461,20 @@
       }
 
       function botFollowStatement(p) {
+        const prof = getBotDifficultyProfile();
         const cards = hand.hands[p];
         const firstPassed = hand.callIndex === 1 && !hand.following[hand.callOrder[0]];
         const firstFollowed = hand.callIndex === 1 && hand.following[hand.callOrder[0]];
         const rezon = evaluateFollowRezoni(cards, hand.gameType, p, firstFollowed);
-        const sim = mcSimulateAsDefender(cards, hand.gameType, 48, p);
-        const isIgraPik = hand.gameType === 'PIK' && hand.isHandGame;
+        const sim = mcSimulateAsDefender(cards, hand.gameType, prof.defTrials, p);
+        const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
 
         if (firstPassed) {
-          if (!isIgraPik && hand.gameType !== 'BETL' && sim.probBreak >= 72 && sim.avgMyTricks >= 2.6) {
+          if (canKontra && hand.gameType !== 'BETL' && sim.probBreak >= prof.kontraProbThreshold && sim.avgMyTricks >= 2.6) {
             handleFollowStatement(p, 'KONTRA');
           } else if (sim.probTwoTricks >= 66 || sim.avgMyTricks >= 2.35) {
-            handleFollowStatement(p, 'SAM');
-          } else if (!hand.isUnrefedPikTalon && (sim.probTwoTricks >= 44 || sim.probFourCombined >= 52)) {
+            handleFollowStatement(p, Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon) ? 'SAM' : 'MOZE');
+          } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && (sim.probTwoTricks >= 44 || sim.probFourCombined >= 52)) {
             handleFollowStatement(p, 'ZOVEM');
           } else {
             handleFollowStatement(p, 'PASS');
@@ -2647,17 +2487,18 @@
       }
 
       function botKontraRound(p) {
+        const prof = getBotDifficultyProfile();
         const cards = hand.hands[p];
-        const sim = mcSimulateAsDefender(cards, hand.gameType, 48, p);
-        const isIgraPik = hand.gameType === 'PIK' && hand.isHandGame;
+        const sim = mcSimulateAsDefender(cards, hand.gameType, prof.defTrials, p);
+        const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
         const followersCount = hand.callOrder.filter(x => hand.following[x]).length;
-        const lone = followersCount === 1 && hand.gameType !== 'BETL';
+        const lone = followersCount === 1 && Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
 
-        if (!isIgraPik && sim.probBreak >= 72 && (hand.gameType === 'BETL' || sim.avgMyTricks >= 2.6)) {
+        if (canKontra && sim.probBreak >= prof.kontraProbThreshold && (hand.gameType === 'BETL' || sim.avgMyTricks >= 2.6)) {
           handleKontraRoundAction(p, 'KONTRA');
           return;
         }
-        if (lone && !hand.isUnrefedPikTalon && sim.probTwoTricks < 64) {
+        if (lone && Rules.canUseZovem(hand.isUnrefedPikTalon) && sim.probTwoTricks < 64) {
           handleKontraRoundAction(p, 'ZOVEM');
           return;
         }
@@ -2670,24 +2511,13 @@
           handleOfferResponse(p, accept);
           return;
         }
-        const declRemaining = hand.hands[hand.declarer];
-        const myRemaining = hand.hands[p];
-        const maxDecl = declRemaining.filter(c => c.rank === 'A').length;
-        handleOfferResponse(p, maxDecl >= myRemaining.length - 1 || hand.offer.type === 'NO_FALL' && false);
+        const accept = Rules.evaluateOpenCardsOffer(hand);
+        handleOfferResponse(p, accept);
       }
 
       // Helper: find highest suit (2..5) a partner truthfully bid during auction
       function getPartnerBidSuit(partnerId, trump) {
-        if (!hand.bidHistory) return null;
-        let maxVal = 0;
-        for (const item of hand.bidHistory) {
-          if (item.player === partnerId && typeof item.val === 'number' && item.val >= 2 && item.val <= 5) {
-            if (item.val > maxVal) maxVal = item.val;
-          }
-        }
-        if (maxVal === 0) return null;
-        const suit = SUITS.find(s => SUIT_META[s].baseVal === maxVal) || null;
-        return (suit && suit !== trump) ? suit : null;
+        return Rules.getPartnerBidSuit(hand.bidHistory, partnerId, trump);
       }
 
       // Helper: choose best opening lead in Sans (longest strong honor suit, e.g. K-Q-J-9)
@@ -2752,12 +2582,17 @@
           if (isSans) {
             let picked = null;
             // iPREF DODATAK: On Sans when partner called ZOVEM or gave KONTRA:
-            // Lead partner's bid suit; if none, TREF on ZOVEM or PIK on KONTRA (highest if < 3 cards!)
+            // Lead partner's bid suit; if none, TREF on ZOVEM or PIK on KONTRA (highest if < 3 cards; else maximize tricks)
             if (!isDeclarer && (partnerInvited || partnerGaveKontra)) {
               const targetSuit = getPartnerBidSuit(partner, null) || (partnerGaveKontra ? 'PIK' : 'TREF');
               const inTarget = legal.filter(c => c.suit === targetSuit).sort((a, b) => b.value - a.value);
               if (inTarget.length > 0) {
-                picked = inTarget.length < 3 ? inTarget[0] : inTarget[0];
+                if (inTarget.length < 3) {
+                  picked = inTarget[0];
+                } else {
+                  const hasTopSeq = inTarget[0].value - inTarget[1].value === 1 && inTarget[0].value >= 5;
+                  picked = hasTopSeq ? inTarget[0] : inTarget[inTarget.length - 1];
+                }
               }
             }
             if (!picked && !isDeclarer && partnerGaveKontra && hand.kontraLeadSuit) {
@@ -2877,6 +2712,23 @@
             const nonTrumps = legal.filter(c => c.suit !== trump);
             const pool = nonTrumps.length > 0 ? nonTrumps : legal;
             chosen = [...pool].sort((a, b) => a.value - b.value)[0];
+          }
+        }
+        const prof = getBotDifficultyProfile();
+        if (prof.level === 'easy' && legal.length >= 2 && Math.random() < prof.easyMistakeChance) {
+          const alt = legal.filter(c => c.id !== chosen.id);
+          if (alt.length > 0) chosen = alt[Math.floor(Math.random() * alt.length)];
+        } else if (prof.playMcTrials > 0 && legal.length >= 2 && !isBetl) {
+          // Hard bot: refine non-forced plays with Monte Carlo (unless a mandatory partner kontra/Sans signal fired)
+          const mandatoryLead = hand.currentTrick.length === 0 && !isDeclarer && (
+            (partnerGaveKontra && hand.kontraLeadSuit && legal.some(c => c.suit === hand.kontraLeadSuit)) ||
+            (isSans && (partnerInvited || partnerGaveKontra))
+          );
+          if (!mandatoryLead) {
+            const mcBest = mcSimulateCardChoice(hand.hands[p], legal, prof.playMcTrials, p);
+            if (mcBest && mcBest.card && legal.some(c => c.id === mcBest.card.id)) {
+              chosen = mcBest.card;
+            }
           }
         }
         playCard(p, chosen.id);
@@ -3074,14 +2926,15 @@
         };
       }
 
-      function mcSimulateCardChoice(myCards, legalCards, trialsPerCard = 28) {
+      function mcSimulateCardChoice(myCards, legalCards, trialsPerCard = 28, seat = 0) {
         const trump = GAME_TYPES[hand.gameType].trump;
         const isBetl = hand.gameType === 'BETL';
-        const isDeclarer = hand.declarer === 0;
+        const isDeclarer = hand.declarer === seat;
         const active = hand.activePlayers;
         const knownIds = new Set([...myCards.map(c => c.id), ...hand.playedCardIds]);
         const unseen = mcFullDeck().filter(c => !knownIds.has(c.id));
         const remTricks = myCards.length;
+        const otherSeats = [0, 1, 2].filter(x => x !== seat);
 
         let bestCard = legalCards[0];
         let bestScore = (isBetl && isDeclarer) ? Infinity : -Infinity;
@@ -3092,15 +2945,15 @@
           for (let t = 0; t < trialsPerCard; t++) {
             const pool = mcShuffle([...unseen]);
             const simHands = [[], [], []];
-            simHands[0] = myCards.filter(c => c.id !== cand.id);
+            simHands[seat] = myCards.filter(c => c.id !== cand.id);
             let off = 0;
-            for (const p of [1, 2]) {
+            for (const p of otherSeats) {
               const need = hand.hands[p].length;
               simHands[p] = pool.slice(off, off + need);
               off += need;
             }
-            const simTrick = [...hand.currentTrick, { player: 0, card: cand }];
-            let np = 0;
+            const simTrick = [...hand.currentTrick, { player: seat, card: cand }];
+            let np = seat;
             while (simTrick.length < active.length) {
               np = (np + 1) % 3;
               while (!hand.following[np]) np = (np + 1) % 3;
@@ -3109,7 +2962,7 @@
               simTrick.push({ player: np, card: c });
             }
             let leader = determineTrickWinner(simTrick, trump);
-            let sideTricks = (isDeclarer ? (leader === 0 ? 1 : 0) : (leader !== hand.declarer ? 1 : 0));
+            let sideTricks = (isDeclarer ? (leader === seat ? 1 : 0) : (leader !== hand.declarer ? 1 : 0));
 
             for (let k = 1; k < remTricks; k++) {
               const tr = [];
@@ -3122,7 +2975,7 @@
                 while (!hand.following[p]) p = (p + 1) % 3;
               }
               leader = determineTrickWinner(tr, trump);
-              if (isDeclarer ? leader === 0 : leader !== hand.declarer) sideTricks++;
+              if (isDeclarer ? leader === seat : leader !== hand.declarer) sideTricks++;
             }
             sum += sideTricks;
           }
@@ -3135,7 +2988,7 @@
 
       function getBeginnerAdvice() {
         if (!soloAssistConfig.beginnerMode || !hand || hand.phase === 'DONE') return null;
-        const key = `${match.handNumber}_${hand.phase}_${hand.turn}_${hand.currentBid}_${hand.highestBidder}_${hand.trickNumber}_${hand.currentTrick.length}_${hand.hands[0].length}_${hand.partnerExplainNote || ''}`;
+        const key = `${match.handNumber}_${hand.phase}_${hand.turn}_${hand.currentBid}_${hand.highestBidder}_${hand.prijavaLevel}_${hand.prijavaBestSuit || ''}_${hand.trickNumber}_${hand.currentTrick.length}_${hand.hands[0].length}_${hand.partnerExplainNote || ''}`;
         if (coachCache.key === key && coachCache.value) return coachCache.value;
 
         const myCards = hand.hands[0];
@@ -3143,25 +2996,62 @@
         const pNote = hand.partnerExplainNote || '';
 
         if (hand.phase === 'BIDDING' && hand.turn === 0) {
-          const sims = GAME_LIST.map(id => {
-            const truthful = GAME_TYPES[id].trump
-              ? hasTruthfulSuitStrength(myCards, id)
-              : (id === 'BETL' ? hasTruthfulBetlShape(myCards) : hasTruthfulSansShape(myCards));
-            const sim = mcSimulateAsDeclarer(myCards, id, true, 48);
-            return { ...sim, truthful };
-          });
-          const truthfulSims = sims.filter(s => s.truthful);
-          const best = (truthfulSims.length > 0 ? truthfulSims : sims).reduce((a, b) =>
-            (b.winProb > a.winProb || (b.winProb === a.winProb && b.avgTricks > a.avgTricks)) ? b : a
-          );
-          const gBest = GAME_TYPES[best.gameId];
-          if (best.truthful && best.winProb >= 52) hand.coachPlannedGame = best.gameId;
-          if (best.truthful && best.winProb >= 52 && canHold(0) && hand.currentBid <= gBest.base) {
-            res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): имаш предност — кликни „Моје (${hand.currentBid})“.`, partnerNote: '', recommendedCardId: null };
-          } else if (best.truthful && best.winProb >= 52 && canRaiseRegular(0) && nextRegularBidValue() <= gBest.base) {
-            res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): лицитирај ${nextRegularBidValue()}. Правило: никад не прелази вредност боје коју стварно имаш.`, partnerNote: '', recommendedCardId: null };
+          if (hand.prijavaMode) {
+            if (hand.prijavaLevel < 3 && hasTruthfulSansShape(myCards) && mcSimulateAsDeclarer(myCards, 'SANS', false, 36).winProb >= 65) {
+              res = { text: 'Пријављена игра: имаш јаку руку за Санс из руке — можеш да пријавиш „Санс“.', partnerNote: '', recommendedCardId: null };
+            } else if (hand.prijavaLevel < 2 && hasTruthfulBetlShape(myCards) && mcSimulateAsDeclarer(myCards, 'BETL', false, 36).winProb >= 65) {
+              res = { text: 'Пријављена игра: имаш чисту руку за Бетл из руке — можеш да пријавиш „Бетл“.', partnerNote: '', recommendedCardId: null };
+            } else if (hand.prijavaLevel === 1) {
+              const bestHandSuit = SUITS.filter(s => hasTruthfulSuitStrength(myCards, s))
+                .map(s => ({ s, sim: mcSimulateAsDeclarer(myCards, s, false, 30) }))
+                .sort((a, b) => b.sim.winProb - a.sim.winProb)[0];
+              if (bestHandSuit && bestHandSuit.sim.winProb >= 65) {
+                res = { text: `Пријављена игра: имаш добру руку без талона (${GAME_TYPES[bestHandSuit.s].name}, ~${bestHandSuit.sim.avgTricks} шт.) — можеш да кажеш „Игра“.`, partnerNote: '', recommendedCardId: null };
+              } else {
+                res = { text: 'Пријављена је игра без талона — препорука је „Даље“ осим ако већ имаш сигурних 6+ штихова у руци.', partnerNote: '', recommendedCardId: null };
+              }
+            } else {
+              res = { text: 'Пријављена је јака игра без талона — препорука: „Даље“.', partnerNote: '', recommendedCardId: null };
+            }
           } else {
-            res = { text: `Препорука: „Даље“. По правилу истините лицитације потребне су бар 3 добре карте у боји (мин. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата) — немој доводити саиграча у заблуду.`, partnerNote: '', recommendedCardId: null };
+            const sims = GAME_LIST.map(id => {
+              const truthful = GAME_TYPES[id].trump
+                ? hasTruthfulSuitStrength(myCards, id)
+                : (id === 'BETL' ? hasTruthfulBetlShape(myCards) : hasTruthfulSansShape(myCards));
+              const sim = mcSimulateAsDeclarer(myCards, id, true, 48);
+              return { ...sim, truthful };
+            });
+            const truthfulSims = sims.filter(s => s.truthful);
+            const best = (truthfulSims.length > 0 ? truthfulSims : sims).reduce((a, b) =>
+              (b.winProb > a.winProb || (b.winProb === a.winProb && b.avgTricks > a.avgTricks)) ? b : a
+            );
+            const gBest = GAME_TYPES[best.gameId];
+            const activeCount = [0, 1, 2].filter(i => !hand.passedBid[i]).length;
+            const canOpenBorderlineTwo = activeCount === 1 && hand.currentBid === 0 && best.truthful && best.winProb >= 46 && GAME_TYPES[best.gameId].trump;
+            if (best.truthful && (best.winProb >= 52 || canOpenBorderlineTwo)) hand.coachPlannedGame = best.gameId;
+            if (best.truthful && best.winProb >= 52 && canHold(0) && hand.currentBid <= gBest.base) {
+              res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): имаш предност — кликни „Моје (${hand.currentBid})“.`, partnerNote: '', recommendedCardId: null };
+            } else if (best.truthful && best.winProb >= 52 && canRaiseRegular(0) && nextRegularBidValue() <= gBest.base) {
+              res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): лицитирај ${nextRegularBidValue()}. Правило: никад не прелази вредност боје коју стварно имаш.`, partnerNote: '', recommendedCardId: null };
+            } else if (canOpenBorderlineTwo && canRaiseRegular(0)) {
+              res = { text: `Оба противника су рекла „Даље“ — са ${gBest.name} (~${best.avgTricks} шт., пролаз ${best.winProb}%) можеш отворити са 2.`, partnerNote: '', recommendedCardId: null };
+            } else {
+              res = { text: `Препорука: „Даље“. По правилу истините лицитације потребне су бар 3 добре карте у боји (мин. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата) — немој доводити саиграча у заблуду.`, partnerNote: '', recommendedCardId: null };
+            }
+          }
+        } else if (hand.phase === 'IGRA_SUIT' && hand.turn === 0) {
+          const avail = Rules.getAvailableIgraSuits(hand);
+          const bestOpt = avail.suits
+            .filter(s => hasTruthfulSuitStrength(myCards, s))
+            .map(s => ({ s, sim: mcSimulateAsDeclarer(myCards, s, false, 30) }))
+            .sort((a, b) => b.sim.winProb - a.sim.winProb)[0];
+          if (bestOpt) {
+            res = { text: `Избор боје за Игру: препорука је ${SUIT_META[bestOpt.s].name} ${SUIT_META[bestOpt.s].symbol} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%).`, partnerNote: '', recommendedCardId: null };
+          } else if (avail.canSayWeak) {
+            res = { text: 'Немаш јачу истиниту боју од већ пријављене — препорука: „Слабија“.', partnerNote: '', recommendedCardId: null };
+          } else {
+            const fallback = avail.suits[0] || 'KARO';
+            res = { text: `На Пик се не може рећи „Слабија“ — изабери најбољу доступну боју (нпр. ${SUIT_META[fallback].name} ${SUIT_META[fallback].symbol}).`, partnerNote: '', recommendedCardId: null };
           }
         } else if (hand.phase === 'DISCARD' && hand.declarer === 0 && myCards.length === 12) {
           const validGames = GAME_LIST.filter(id => GAME_TYPES[id].base >= hand.currentBid);
@@ -3219,19 +3109,62 @@
           const firstPassed = hand.callIndex === 1 && !hand.following[hand.callOrder[0]];
           const rezon = evaluateFollowRezoni(myCards, hand.gameType, 0, firstFollowed);
           const sim = mcSimulateAsDefender(myCards, hand.gameType, 55, 0);
+          const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
           if (firstPassed) {
-            const actionRec = sim.probTwoTricks >= 66 ? '„Сам“' : (sim.probTwoTricks >= 44 && !hand.isUnrefedPikTalon ? '„Зовем“ (тражиш помоћ партнера за 4 штиха)' : '„Не пратим“');
+            let actionRec;
+            if (canKontra && hand.gameType !== 'BETL' && sim.probBreak >= 72 && sim.avgMyTricks >= 2.6) {
+              actionRec = '„Контра (×2)“ (јак основ за пад одигравача)';
+            } else if (hand.isUnrefedPikTalon) {
+              actionRec = '„Не пратим“ или „Може“ (без контре се уписује рефе)';
+            } else if (sim.probTwoTricks >= 66 || sim.avgMyTricks >= 2.35) {
+              actionRec = '„Сам“';
+            } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && (sim.probTwoTricks >= 44 || sim.probFourCombined >= 52)) {
+              actionRec = '„Зовем“ (тражиш помоћ партнера за 4 штиха)';
+            } else {
+              actionRec = '„Не пратим“';
+            }
             res = { text: `${rezon.ruleSummary} Симулација: ~${sim.avgMyTricks} шт. (≥2 штиха: ${sim.probTwoTricks}%). Препорука: ${actionRec}.`, partnerNote: '', recommendedCardId: null };
           } else {
-            const rec = rezon.hasValidRezon && sim.probTwoTricks >= 48 ? '„Пратим“' : '„Не пратим“';
+            const rec = rezon.hasValidRezon && (sim.probTwoTricks >= 46 || sim.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5) ? '„Пратим“' : '„Не пратим“';
             res = { text: `Резони: ${rezon.ruleSummary} Симулација: ~${sim.avgMyTricks} шт. (${sim.probTwoTricks}%). Препорука: ${rec}.`, partnerNote: '', recommendedCardId: null };
           }
         } else if (hand.phase === 'KONTRA_ROUND' && hand.turn === 0) {
           const sim = mcSimulateAsDefender(myCards, hand.gameType, 55, 0);
-          const need = hand.gameType === 'BETL' ? 'пад одигравача' : '5 штихова заједно';
-          res = { text: `Симулација за ${need}: ${sim.probBreak}%. ${sim.probBreak >= 70 ? 'Имаш јак основ за Контру (али памти: давалац контре сноси сву одговорност)!' : 'Иди сигурно („Може“ / „Сам“ или „Зовем“ ако ти треба подршка).'}`, partnerNote: pNote, recommendedCardId: null };
+          const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
+          const followersCount = hand.callOrder.filter(x => hand.following[x]).length;
+          const lone = followersCount === 1 && Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
+          if (!canKontra) {
+            const rec = (lone && sim.probTwoTricks < 64) ? '„Зовем“' : '„Сам“';
+            res = { text: `На Игра-пик контра није дозвољена. Симулација: ~${sim.avgMyTricks} шт. (≥2 штиха: ${sim.probTwoTricks}%). Препорука: ${rec}.`, partnerNote: pNote, recommendedCardId: null };
+          } else {
+            const need = hand.gameType === 'BETL' ? 'пад одигравача' : '5 штихова заједно';
+            if (sim.probBreak >= 72 && (hand.gameType === 'BETL' || sim.avgMyTricks >= 2.6)) {
+              res = { text: `Симулација за ${need}: ${sim.probBreak}%. Имаш јак основ за Контру (али памти: давалац контре сноси сву одговорност)!`, partnerNote: pNote, recommendedCardId: null };
+            } else if (hand.isUnrefedPikTalon) {
+              res = { text: `Симулација за ${need}: ${sim.probBreak}%. Пик са талоном без рефеа игра се само на Контру — без контре кликни „Може“ (уписује се рефе).`, partnerNote: pNote, recommendedCardId: null };
+            } else {
+              res = { text: `Симулација за ${need}: ${sim.probBreak}%. Иди сигурно (${lone ? '„Сам“ или „Зовем“ ако ти треба подршка' : '„Може“'}).`, partnerNote: pNote, recommendedCardId: null };
+            }
+          }
+        } else if (hand.phase === 'REKONTRA_DECISION' && hand.turn === 0) {
+          const sim = mcSimulateAsDeclarer(myCards, hand.gameType, false, 44);
+          const rec = sim.winProb >= 80 ? '„Реконтра (×4)“' : '„Играмо (×2)“';
+          res = { text: `Симулација пролаза под контром: ${sim.winProb}% (~${sim.avgTricks} шт.). Препорука: ${rec}.`, partnerNote: '', recommendedCardId: null };
+        } else if (hand.phase === 'OFFER_RESPONSE' && hand.turn === 0 && hand.offer) {
+          let acceptRec = false;
+          if (hand.offer.type === 'TRICKS') {
+            acceptRec = hand.offer.targetTricks >= 3;
+          } else {
+            acceptRec = Rules.evaluateOpenCardsOffer(hand);
+          }
+          res = {
+            text: `Процена понуде: препорука је ${acceptRec ? '„Прихватам“' : '„Одбијам“ (играј даље)'}.`,
+            partnerNote: '',
+            recommendedCardId: null
+          };
         } else if (hand.phase === 'PLAYING' && hand.turn === 0 && !hand.trickResolving) {
           const trump = GAME_TYPES[hand.gameType].trump;
+          const isBetl = hand.gameType === 'BETL';
           const isSans = hand.gameType === 'SANS';
           const isDeclarer = hand.declarer === 0;
           const legal = getLegalCards(myCards, hand.currentTrick, trump);
@@ -3244,6 +3177,45 @@
           if (legal.length === 1) {
             recCard = legal[0];
             ruleTip = `Једини дозвољен потез: ${recCard.rank}${SUIT_META[recCard.suit].symbol}.`;
+          } else if (isBetl) {
+            if (hand.currentTrick.length === 0) {
+              if (!isDeclarer && partnerGaveKontra && hand.kontraLeadSuit) {
+                const kSuit = legal.filter(c => c.suit === hand.kontraLeadSuit).sort((a, b) => a.value - b.value);
+                if (kSuit.length > 0) {
+                  recCard = kSuit[0];
+                  ruleTip = `Бетл (контра): врати контрашу његову боју (${SUIT_META[hand.kontraLeadSuit].name} ${SUIT_META[hand.kontraLeadSuit].symbol}) — ${recCard.rank}${SUIT_META[recCard.suit].symbol}, да би могао да одбацује!`;
+                }
+              } else if (!isDeclarer && hand.kontraGiver === 0) {
+                const bySuit = SUITS.map(s => legal.filter(c => c.suit === s).sort((a, b) => a.value - b.value)).filter(a => a.length > 0).sort((a, b) => a.length - b.length);
+                recCard = bySuit[0][0];
+                ruleTip = `Бетл (твоја контра): крени из своје најкраће боје — ${recCard.rank}${SUIT_META[recCard.suit].symbol}, да би касније могао да одбацујеш.`;
+              }
+              if (!recCard) {
+                recCard = [...legal].sort((a, b) => a.value - b.value)[0];
+                ruleTip = isDeclarer
+                  ? `Бетл: крени најнижом сигурном картом (${recCard.rank}${SUIT_META[recCard.suit].symbol}) да избегнеш штих.`
+                  : `Бетл (одбрана): крени ниском картом (${recCard.rank}${SUIT_META[recCard.suit].symbol}) да ухватиш одигравача.`;
+              }
+            } else {
+              const leadSuit = hand.currentTrick[0].card.suit;
+              const maxOnBoard = Math.max(...hand.currentTrick.filter(t => t.card.suit === leadSuit).map(t => t.card.value));
+              const under = legal.filter(c => c.suit === leadSuit && c.value < maxOnBoard).sort((a, b) => b.value - a.value);
+              if (isDeclarer) {
+                if (under.length > 0) {
+                  recCard = under[0];
+                  ruleTip = `Бетл: подвуци се највишом безбедном картом испод стола — ${recCard.rank}${SUIT_META[recCard.suit].symbol}.`;
+                } else if (legal.every(c => c.suit !== leadSuit)) {
+                  recCard = [...legal].sort((a, b) => b.value - a.value)[0];
+                  ruleTip = `Бетл: немаш боју — искористи прилику да се ослободиш најопасније високе карте (${recCard.rank}${SUIT_META[recCard.suit].symbol})!`;
+                } else {
+                  recCard = [...legal].sort((a, b) => a.value - b.value)[0];
+                  ruleTip = `Бетл: немаш нижу карту — одиграј ${recCard.rank}${SUIT_META[recCard.suit].symbol}.`;
+                }
+              } else {
+                recCard = under.length > 0 ? under[0] : [...legal].sort((a, b) => a.value - b.value)[0];
+                ruleTip = `Бетл (одбрана): играј ниско (${recCard.rank}${SUIT_META[recCard.suit].symbol}) да натераш одигравача да однесе штих.`;
+              }
+            }
           } else {
             // Check active iPREF DODATAK & classic tactical rules to teach!
             if (hand.currentTrick.length === 0 && !isDeclarer) {
@@ -3252,7 +3224,12 @@
                 const tSuit = bSuit || (partnerGaveKontra ? 'PIK' : 'TREF');
                 const inT = legal.filter(c => c.suit === tSuit).sort((a, b) => b.value - a.value);
                 if (inT.length > 0) {
-                  recCard = inT[0];
+                  if (inT.length < 3) {
+                    recCard = inT[0];
+                  } else {
+                    const hasTopSeq = inT[0].value - inT[1].value === 1 && inT[0].value >= 5;
+                    recCard = hasTopSeq ? inT[0] : inT[inT.length - 1];
+                  }
                   ruleTip = bSuit
                     ? `Правило полаза на Сансу: партнер (${PLAYERS[partner]}) је лицитирао ${SUIT_META[tSuit].name} ${SUIT_META[tSuit].symbol} — крени из те боје (${inT.length < 3 ? 'највећом картом јер имаш < 3' : 'најбољом за штихове'}): ${recCard.rank}${SUIT_META[recCard.suit].symbol}.`
                     : `Правило полаза на Сансу: партнер (${PLAYERS[partner]}) није лицитирао, па се на ${partnerGaveKontra ? 'Контру полази из пика (♠)' : 'Зовем полази из трефа (♣)'} (${inT.length < 3 ? 'највећом картом јер имаш < 3' : 'за највише штихова'}): ${recCard.rank}${SUIT_META[recCard.suit].symbol}.`;
@@ -3356,8 +3333,9 @@
       function renderAll() {
         if (!match || !hand) return;
 
+        const matchStartBula = match.startingBula !== undefined ? match.startingBula : roomConfig.startingBula;
         document.getElementById('header-subtitle').textContent =
-          `Рука #${match.handNumber} • Була ${roomConfig.startingBula} • iPREF правила`;
+          `Рука #${match.handNumber} • Була ${matchStartBula} • iPREF правила`;
 
         for (let p = 0; p < 3; p++) {
           const seatEl = document.getElementById(`seat-${p}`);
@@ -3531,6 +3509,7 @@
         renderOfferTriggerBar();
         renderHumanHand();
         renderScoreboard();
+        updateUndoButton();
         saveActiveMatchState();
         applyLanguageToDOM();
       }
@@ -3636,12 +3615,12 @@
             if (hand.prijavaLevel < 3) addActionBtn(btns, 'Санс', 'bg-fuchsia-600 hover:bg-fuchsia-500 text-white', () => handleBidAction(0, 'PRIJAVA_SANS'));
           }
         } else if (hand.phase === 'IGRA_SUIT') {
-          const minOrder = hand.prijavaBestSuit ? SUIT_META[hand.prijavaBestSuit].order : 0;
+          const avail = Rules.getAvailableIgraSuits(hand);
           prompt.textContent = 'Више играча је пријавило игру — изабери строже јачу боју:';
-          if (hand.prijavaBestSuit) {
+          if (avail.canSayWeak) {
             addActionBtn(btns, 'Слабија', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleIgraSuitChoice(0, 'WEAK'));
           }
-          SUITS.filter(s => SUIT_META[s].order > minOrder).forEach(s => {
+          avail.suits.forEach(s => {
             addActionBtn(btns, `${SUIT_META[s].name} ${SUIT_META[s].symbol}`, 'bg-indigo-500 hover:bg-indigo-400 text-white', () => handleIgraSuitChoice(0, s));
           });
         } else if (hand.phase === 'TALON_REVEAL') {
@@ -3663,12 +3642,13 @@
           const firstPassed = hand.callIndex === 1 && !hand.following[hand.callOrder[0]];
           prompt.textContent = `${PLAYERS[hand.declarer]} игра ${GAME_TYPES[hand.gameType].name}. Твоја изјава:`;
           if (firstPassed) {
+            const useSam = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
             addActionBtn(btns, 'Не пратим', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleFollowStatement(0, 'PASS'));
-            addActionBtn(btns, 'Сам', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, 'SAM'));
-            if (!hand.isUnrefedPikTalon) {
+            addActionBtn(btns, useSam ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, useSam ? 'SAM' : 'MOZE'));
+            if (Rules.canUseZovem(hand.isUnrefedPikTalon)) {
               addActionBtn(btns, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleFollowStatement(0, 'ZOVEM'));
             }
-            if (!(hand.gameType === 'PIK' && hand.isHandGame)) {
+            if (Rules.canGiveKontra(hand.gameType, hand.isHandGame)) {
               addActionBtn(btns, 'Контра (×2)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleFollowStatement(0, 'KONTRA'));
             }
           } else {
@@ -3677,13 +3657,13 @@
           }
         } else if (hand.phase === 'KONTRA_ROUND') {
           const followersCount = hand.callOrder.filter(p => hand.following[p]).length;
-          const lone = followersCount === 1 && hand.gameType !== 'BETL';
-          const canKontra = !(hand.gameType === 'PIK' && hand.isHandGame);
+          const lone = followersCount === 1 && Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
+          const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
           prompt.textContent = hand.isUnrefedPikTalon
             ? 'Пик са талоном (без рефеа): игра се само ако неко да контру.'
             : 'Круг контре:';
           addActionBtn(btns, lone ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleKontraRoundAction(0, lone ? 'SAM' : 'MOZE'));
-          if (lone && !hand.isUnrefedPikTalon) {
+          if (lone && Rules.canUseZovem(hand.isUnrefedPikTalon)) {
             addActionBtn(btns, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleKontraRoundAction(0, 'ZOVEM'));
           }
           if (canKontra) {
@@ -3804,10 +3784,11 @@
         const sum = match.bule[0] + match.bule[1] + match.bule[2];
         document.getElementById('bula-sum-badge').textContent = `Збир була: ${sum}`;
 
+        const matchRefeLimit = match.refePerPlayer !== undefined ? match.refePerPlayer : roomConfig.refePerPlayer;
         for (let i = 0; i < 3; i++) {
           document.getElementById(`sb-bula-${i}`).textContent = match.bule[i];
           document.getElementById(`sb-refe-${i}`).textContent =
-            match.refeOpen[i] > 0 ? `Рефе: ${match.refeOpen[i]} (${match.refeTotalWritten[i]}/${roomConfig.refePerPlayer})` : '';
+            match.refeOpen[i] > 0 ? `Рефе: ${match.refeOpen[i]} (${match.refeTotalWritten[i]}/${matchRefeLimit})` : '';
         }
 
         // Perspective Supe
@@ -3945,6 +3926,7 @@
         el.classList.remove('flex');
       }
       function showSummaryModal(title, badge, bodyHtml, btnLabel, positive) {
+        lastSummary = { title, badge, bodyHtml, btnLabel, positive };
         document.getElementById('summary-title').textContent = title;
         const b = document.getElementById('summary-badge');
         b.textContent = badge;
@@ -3974,6 +3956,9 @@
           document.getElementById('scoreboard-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       });
+      document.getElementById('btn-undo-move').addEventListener('click', () => {
+        performSoloUndo();
+      });
       document.getElementById('btn-beginner-quick').addEventListener('click', () => {
         soloAssistConfig.beginnerMode = !soloAssistConfig.beginnerMode;
         coachCache = { key: '', value: null };
@@ -3988,6 +3973,8 @@
         document.getElementById('cfg-summary-history').checked = displayConfig.summaryHistoryEnabled;
         document.getElementById('cfg-beginner').checked = soloAssistConfig.beginnerMode;
         document.getElementById('cfg-detailed-history').checked = soloAssistConfig.detailedHistory;
+        const diffSel = document.getElementById('cfg-bot-difficulty');
+        if (diffSel) diffSel.value = String(soloAssistConfig.botDifficulty || 'standard');
         showModal('modal-settings');
       });
       document.getElementById('btn-close-settings').addEventListener('click', () => hideModal('modal-settings'));
@@ -4002,6 +3989,10 @@
         displayConfig.summaryHistoryEnabled = document.getElementById('cfg-summary-history').checked;
         soloAssistConfig.beginnerMode = document.getElementById('cfg-beginner').checked;
         soloAssistConfig.detailedHistory = document.getElementById('cfg-detailed-history').checked;
+        const diffSel = document.getElementById('cfg-bot-difficulty');
+        if (diffSel && ['easy', 'standard', 'hard'].includes(diffSel.value)) {
+          soloAssistConfig.botDifficulty = diffSel.value;
+        }
         coachCache = { key: '', value: null };
         savePreferences();
         hideModal('modal-settings');
@@ -4048,6 +4039,66 @@
         saveStats();
         renderStatsModal();
         applyLanguageToDOM();
+      });
+
+      function getOpenModalId() {
+        for (const id of ['modal-settings', 'modal-rules', 'modal-stats']) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) return id;
+        }
+        return null;
+      }
+
+      document.addEventListener('keydown', (ev) => {
+        const openModal = getOpenModalId();
+        if (ev.key === 'Escape') {
+          if (openModal) {
+            ev.preventDefault();
+            hideModal(openModal);
+          }
+          return;
+        }
+        if (openModal) return;
+
+        const active = document.activeElement;
+        const activeTag = active ? active.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA' || (active && active.isContentEditable)) {
+          return;
+        }
+
+        if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'z') {
+          if (!IS_MULTIPLAYER && hand && hand.phase !== 'DONE' && undoStack.length > 0) {
+            ev.preventDefault();
+            performSoloUndo();
+          }
+          return;
+        }
+
+        if ((ev.key === 'Enter' || ev.key === ' ') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          if (activeTag === 'BUTTON' || activeTag === 'A') return;
+          const summaryCard = document.getElementById('inline-summary-card');
+          if (summaryCard && !summaryCard.classList.contains('hidden')) {
+            ev.preventDefault();
+            if (match && match.over) initMatch();
+            else startNewHand();
+            return;
+          }
+          if (!hand) return;
+          if (hand.phase === 'TALON_REVEAL') {
+            ev.preventDefault();
+            if (hand.declarer !== 0) {
+              clearBotTimer();
+              botTakeTalonAndDeclare(hand.declarer);
+            } else {
+              humanTakeTalon();
+            }
+            return;
+          }
+          if (hand.phase === 'DISCARD' && hand.declarer === 0 && selectedDiscardIds.size === 2) {
+            ev.preventDefault();
+            humanConfirmDiscard();
+          }
+        }
       });
 
 
@@ -4222,10 +4273,27 @@
         'Ти:': 'You:',
         'Милан:': 'Milan:',
         'Бачено:': 'Discarded:',
-        'Игра из руке (није отваран)': 'Hand game (not revealed)'
+        'Игра из руке (није отваран)': 'Hand game (not revealed)',
+        'Тежина ботова (Милан и Јован)': 'Bot Difficulty (Milan & Jovan)',
+        'Лакши (опуштена вежба)': 'Easy (relaxed practice)',
+        'Стандардни (iPREF + Монте Карло)': 'Standard (iPREF + Monte Carlo)',
+        'Јачи (дубљи Монте Карло и одбрана)': 'Hard (deeper Monte Carlo & defense)',
+        '↩ Поништи': '↩ Undo',
+        'Поништи последњи потез (само соло • Ctrl+Z)': 'Undo last move (solo only • Ctrl+Z)',
+        'Пречице на тастатури': 'Keyboard Shortcuts',
+        'Понуда: Носим све': 'Offer: Claim All',
+        'Понуда: Немам пад': 'Offer: No Fall',
+        'Крај партије!': 'Match Over!',
+        'Покрени нову партију': 'Start New Match',
+        'Завршни збир була:': 'Final bule sum:',
+        'Коначан резултат (мање је боље)': 'Final Score (lower is better)'
       };
 
       const ENG_RULES_PARAS = [
+        ['— следећа рука, наставак талона или потврда одбацивања •', '— next hand, continue talon, or confirm discard •'],
+        ['— затварање прозора •', '— close modal •'],
+        ['— поништи потез (само соло).', '— undo move (solo only).'],
+        ['Одлазак у булу: преузми пад од', 'Take bula: take set from'],
         ['Лицитација (од. 5):', 'Bidding (Sec. 5):'],
         ['Отвара се са 2 или', 'Opens with 2 or'],
         ['Без предности подиже се тачно за +1 или', 'Without priority, raise by exact +1 or'],
@@ -4527,12 +4595,35 @@
 
       window.addEventListener('load', () => {
         if (loadActiveMatchState()) {
+          const flags = pendingRecoveryFlags || {};
+          pendingRecoveryFlags = null;
           renderAll();
-          if (hand && hand.phase !== 'DONE') scheduleBotIfNeeded();
+          if (flags.needsTrickResolve) {
+            resolveTrick();
+          } else if (flags.needsSummaryRestore) {
+            renderSummaryOdlazakArea();
+            if (lastSummary) {
+              showSummaryModal(lastSummary.title, lastSummary.badge, lastSummary.bodyHtml, lastSummary.btnLabel, lastSummary.positive);
+            } else {
+              const btnLbl = match && match.over ? 'Покрени нову партију' : 'Следећа рука';
+              const fallbackHtml = `<p>Рука #${match.handNumber} је завршена. Кликни испод за наставак.</p>${hand.originalHands ? renderOriginalDealHtml() : ''}`;
+              showSummaryModal(match && match.over ? 'Крај партије!' : 'Резултат руке', match && match.over ? 'КРАЈ' : 'ЗАВРШЕНО', fallbackHtml, btnLbl, true);
+            }
+          } else if (flags.needsBotTalonTimer && displayConfig.talonDelayMode !== 'manual') {
+            const delayMs = parseInt(displayConfig.talonDelayMode, 10) || 4000;
+            botTimer = setTimeout(() => {
+              if (hand && hand.phase === 'TALON_REVEAL') botTakeTalonAndDeclare(hand.declarer);
+            }, delayMs);
+          } else if (hand && hand.phase !== 'DONE') {
+            scheduleBotIfNeeded();
+          }
         } else {
           initMatch();
         }
         applyLanguageToDOM();
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
       });
     })();
   </script>
