@@ -1256,6 +1256,7 @@
           trickResolving: false,
           trickLog: [],
           playedCardIds: new Set(),
+          voidSuits: Rules.createEmptyVoidSuits(),
           // Ponuda state (odeljak 9)
           offer: null // { type: 'ALL'|'NO_FALL'|'TRICKS', targetTricks?, openCards: bool, respondents: [], respIndex: 0 }
         };
@@ -1804,6 +1805,7 @@
         hand.offer = null;
         hand.kontraLeadSuit = null;
         hand.shownSuit = { 0: null, 1: null, 2: null };
+        hand.voidSuits = Rules.createEmptyVoidSuits();
         hand.partnerExplainNote = '';
         // Populate initial partner explanation when human is defending alongside a bot who invited or gave kontra
         if (hand.declarer !== 0 && hand.following[0]) {
@@ -1855,6 +1857,12 @@
         const leadSuitBefore = wasLead ? card.suit : hand.currentTrick[0].card.suit;
         hand.currentTrick.push({ player, card });
         hand.bubbles = ['', '', ''];
+
+        // Track known void suits (used by both Hard bots and Beginner Coach)
+        if (!hand.voidSuits) hand.voidSuits = Rules.createEmptyVoidSuits();
+        if (!wasLead && card.suit !== leadSuitBefore) {
+          Rules.recordObservedVoids(hand.voidSuits, player, card.suit, leadSuitBefore, trump);
+        }
 
         // Track kontra-giver's first lead suit
         if (wasLead && hand.kontraGiver === player && !hand.kontraLeadSuit) {
@@ -2236,7 +2244,7 @@
             defTrials: 72,
             useSmartDiscard: true,
             canRekontra: true,
-            playMcTrials: 16,
+            playMcTrials: 40,
             easyMistakeChance: 0,
             kontraProbThreshold: 68
           };
@@ -2620,7 +2628,7 @@
                 const inPSuit = legal.filter(c => c.suit === pSuit).sort((a, b) => b.value - a.value);
                 if (inPSuit.length > 0) picked = inPSuit[0];
               }
-              if (!picked && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0) {
+              if (!picked && hand.trickNumber === 1 && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0) {
                 const boughtSuits = [...new Set(hand.originalTalon.map(c => c.suit).filter(s => s !== trump))];
                 for (const bs of boughtSuits) {
                   const inBs = legal.filter(c => c.suit === bs).sort((a, b) => b.value - a.value);
@@ -2719,12 +2727,24 @@
           const alt = legal.filter(c => c.id !== chosen.id);
           if (alt.length > 0) chosen = alt[Math.floor(Math.random() * alt.length)];
         } else if (prof.playMcTrials > 0 && legal.length >= 2 && !isBetl) {
-          // Hard bot: refine non-forced plays with Monte Carlo (unless a mandatory partner kontra/Sans signal fired)
+          // Hard bot: refine non-obvious plays with CRN void-conditioned Monte Carlo
           const mandatoryLead = hand.currentTrick.length === 0 && !isDeclarer && (
             (partnerGaveKontra && hand.kontraLeadSuit && legal.some(c => c.suit === hand.kontraLeadSuit)) ||
             (isSans && (partnerInvited || partnerGaveKontra))
           );
-          if (!mandatoryLead) {
+          let obviousFollow = false;
+          if (hand.currentTrick.length > 0) {
+            const leadCard = hand.currentTrick[0].card;
+            const winCands = legal.filter(c => determineTrickWinner([...hand.currentTrick, { player: p, card: c }], trump) === p);
+            const currWin = determineTrickWinner(hand.currentTrick, trump);
+            const partnerWin = !isDeclarer && currWin !== hand.declarer;
+            const lastToPlay = hand.currentTrick.length === hand.activePlayers.length - 1;
+            const firstDisc = !isDeclarer && hand.shownSuit && hand.shownSuit[p] === null && legal.every(c => c.suit !== leadCard.suit && c.suit !== trump);
+            if (firstDisc || winCands.length === 0 || (partnerWin && lastToPlay)) {
+              obviousFollow = true;
+            }
+          }
+          if (!mandatoryLead && !obviousFollow) {
             const mcBest = mcSimulateCardChoice(hand.hands[p], legal, prof.playMcTrials, p);
             if (mcBest && mcBest.card && legal.some(c => c.id === mcBest.card.id)) {
               chosen = mcBest.card;
@@ -2753,10 +2773,24 @@
         return arr;
       }
 
-      function mcPickCard(pHand, trick, trump, isDeclarer, isBetl) {
+      function mcPickCard(pHand, trick, trump, isDeclarer, isBetl, ctx = null) {
         const legal = getLegalCards(pHand, trick, trump);
         if (legal.length === 1) return legal[0];
-        if (isBetl) return legal.reduce((a, b) => a.value < b.value ? a : b);
+        if (isBetl) {
+          if (trick.length === 0) return legal.reduce((a, b) => a.value < b.value ? a : b);
+          const ls = trick[0].card.suit;
+          const maxOnBoard = Math.max(...trick.filter(t => t.card.suit === ls).map(t => t.card.value));
+          const under = legal.filter(c => c.suit === ls && c.value < maxOnBoard);
+          if (under.length > 0) return under.reduce((a, b) => a.value > b.value ? a : b);
+          return legal.reduce((a, b) => a.value < b.value ? a : b);
+        }
+
+        const lowestDump = () => {
+          const nonTr = trump ? legal.filter(c => c.suit !== trump) : legal;
+          const pool = nonTr.length > 0 ? nonTr : legal;
+          return pool.reduce((a, b) => a.value < b.value ? a : b);
+        };
+
         if (trick.length === 0) {
           if (!trump && !isBetl) {
             return chooseSansLead(legal);
@@ -2765,19 +2799,37 @@
             const tr = legal.filter(c => c.suit === trump);
             if (tr.length >= 2) return tr.reduce((a, b) => a.value > b.value ? a : b);
           }
-          const aces = legal.filter(c => c.value === 7);
-          if (aces.length > 0) return aces[0];
-          return legal.reduce((a, b) => a.value > b.value ? a : b);
+          // Defender lead in trump game: cash non-trump Aces, or force declarer's known void suit
+          const nonTrumpAces = legal.filter(c => c.value === 7 && c.suit !== trump);
+          if (nonTrumpAces.length > 0) return nonTrumpAces[0];
+          if (!isDeclarer && trump && ctx && Array.isArray(ctx.declVoidSuits) && ctx.declVoidSuits.length > 0) {
+            for (const vs of ctx.declVoidSuits) {
+              if (vs === trump) continue;
+              const inVoid = legal.filter(c => c.suit === vs);
+              if (inVoid.length > 0) return inVoid.reduce((a, b) => a.value < b.value ? a : b);
+            }
+          }
+          const nonTr = trump ? legal.filter(c => c.suit !== trump) : legal;
+          const pool = nonTr.length > 0 ? nonTr : legal;
+          // Lead low from non-trump to avoid crashing honors into partner's high card
+          return pool.reduce((a, b) => a.value < b.value ? a : b);
         }
+
+        // Following to a trick: never overtake partner when last to play!
+        if (!isDeclarer && ctx && ctx.declarer !== undefined && ctx.activeCount && trick.length === ctx.activeCount - 1) {
+          const currWin = determineTrickWinner(trick, trump);
+          if (currWin !== ctx.declarer) {
+            return lowestDump();
+          }
+        }
+
         let bestWin = null;
-        let lowest = legal[0];
         for (const c of legal) {
-          if (c.value < lowest.value) lowest = c;
           if (determineTrickWinner([...trick, { player: 99, card: c }], trump) === 99) {
             if (!bestWin || c.value < bestWin.value) bestWin = c;
           }
         }
-        return bestWin || lowest;
+        return bestWin || lowestDump();
       }
 
       function mcSimulateAsDeclarer(myCards10, gameId, withTalon, trials = 60) {
@@ -2925,9 +2977,40 @@
         const isDeclarer = hand.declarer === seat;
         const active = hand.activePlayers;
         const knownIds = new Set([...myCards.map(c => c.id), ...hand.playedCardIds]);
+        // Odigravač poznaje i sopstvene 2 izbačene karte iz talona
+        if (isDeclarer && !hand.isHandGame && Array.isArray(hand.discarded)) {
+          for (const dc of hand.discarded) knownIds.add(dc.id);
+        }
         const unseen = mcFullDeck().filter(c => !knownIds.has(c.id));
         const remTricks = myCards.length;
         const otherSeats = [0, 1, 2].filter(x => x !== seat);
+        const needBySeat = {};
+        for (const p of otherSeats) needBySeat[p] = hand.hands[p].length;
+        const voidSuits = hand.voidSuits || Rules.createEmptyVoidSuits();
+        const declVoidSuits = Array.isArray(voidSuits[hand.declarer]) ? voidSuits[hand.declarer] : [];
+        const rollCtx = { declarer: hand.declarer, activeCount: active.length, declVoidSuits };
+
+        // Javna informacija iz otkrivenog talona: drugi pratilac NIKAD ne može imati karte koje je odigravač uzeo iz talona
+        const forbiddenIdsBySeat = {};
+        if (!isDeclarer && !hand.isHandGame && Array.isArray(hand.originalTalon) && hand.originalTalon.length > 0) {
+          const talonIds = hand.originalTalon.map(c => c.id);
+          for (const p of otherSeats) {
+            if (p !== hand.declarer) forbiddenIdsBySeat[p] = talonIds;
+          }
+        }
+
+        // Common Random Numbers (CRN): generiši `trialsPerCard` uslovljenih deljenja JEDNOM,
+        // pa svaku legalnu kartu testiraj na ISTIH `trialsPerCard` deljenja (eliminiše MC šum!).
+        const sampledDeals = [];
+        for (let t = 0; t < trialsPerCard; t++) {
+          sampledDeals.push(Rules.sampleConditionedHands({
+            unseen,
+            otherSeats,
+            needBySeat,
+            voidSuits,
+            forbiddenIdsBySeat
+          }));
+        }
 
         let bestCard = legalCards[0];
         let bestScore = (isBetl && isDeclarer) ? Infinity : -Infinity;
@@ -2935,22 +3018,19 @@
 
         for (const cand of legalCards) {
           let sum = 0;
-          for (let t = 0; t < trialsPerCard; t++) {
-            const pool = mcShuffle([...unseen]);
+          for (let t = 0; t < sampledDeals.length; t++) {
+            const deal = sampledDeals[t];
             const simHands = [[], [], []];
             simHands[seat] = myCards.filter(c => c.id !== cand.id);
-            let off = 0;
             for (const p of otherSeats) {
-              const need = hand.hands[p].length;
-              simHands[p] = pool.slice(off, off + need);
-              off += need;
+              simHands[p] = deal[p].slice();
             }
             const simTrick = [...hand.currentTrick, { player: seat, card: cand }];
             let np = seat;
             while (simTrick.length < active.length) {
               np = (np + 1) % 3;
               while (!hand.following[np]) np = (np + 1) % 3;
-              const c = mcPickCard(simHands[np], simTrick, trump, np === hand.declarer, isBetl);
+              const c = mcPickCard(simHands[np], simTrick, trump, np === hand.declarer, isBetl, rollCtx);
               simHands[np] = simHands[np].filter(x => x.id !== c.id);
               simTrick.push({ player: np, card: c });
             }
@@ -2961,7 +3041,7 @@
               const tr = [];
               let p = leader;
               for (let s = 0; s < active.length; s++) {
-                const c = mcPickCard(simHands[p], tr, trump, p === hand.declarer, isBetl);
+                const c = mcPickCard(simHands[p], tr, trump, p === hand.declarer, isBetl, rollCtx);
                 simHands[p] = simHands[p].filter(x => x.id !== c.id);
                 tr.push({ player: p, card: c });
                 p = (p + 1) % 3;
@@ -2972,9 +3052,15 @@
             }
             sum += sideTricks;
           }
-          const avg = sum / trialsPerCard;
-          const better = (isBetl && isDeclarer) ? avg < bestScore : avg > bestScore;
-          if (better) { bestScore = avg; bestCard = cand; bestAvg = avg; }
+          const avg = sum / sampledDeals.length;
+          const isBetter = (isBetl && isDeclarer) ? (avg < bestScore - 1e-6) : (avg > bestScore + 1e-6);
+          const isTie = Math.abs(avg - bestScore) <= 1e-6;
+          // Tie-breaker: kad su dve karte izjednačene, čuvaj adut i jaču kartu (igraj nižu vrednost)
+          const tiePrefer = isTie && (
+            (trump && cand.suit !== trump && bestCard.suit === trump) ||
+            ((!trump || (cand.suit === trump) === (bestCard.suit === trump)) && cand.value < bestCard.value)
+          );
+          if (isBetter || tiePrefer) { bestScore = avg; bestCard = cand; bestAvg = avg; }
         }
         return { card: bestCard, expectedRemaining: +bestAvg.toFixed(1) };
       }
@@ -3238,7 +3324,7 @@
                   recCard = inK[0];
                   ruleTip = `Правило враћања боје контраша: ${PLAYERS[partner]} је кренуо из ${SUIT_META[hand.kontraLeadSuit].name} ${SUIT_META[hand.kontraLeadSuit].symbol} — врати му ту боју (${recCard.rank}${SUIT_META[recCard.suit].symbol}) док се не рашчисти!`;
                 }
-              } else if ((partnerInvited || partnerGaveKontra) && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0) {
+              } else if (hand.trickNumber === 1 && (partnerInvited || partnerGaveKontra) && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0) {
                 const boughtSuits = [...new Set(hand.originalTalon.map(c => c.suit).filter(s => s !== trump))];
                 for (const bs of boughtSuits) {
                   const inBs = legal.filter(c => c.suit === bs).sort((a, b) => b.value - a.value);
@@ -3262,6 +3348,14 @@
               const leadCard = hand.currentTrick[0].card;
               const qOnBoard = hand.currentTrick.find(t => t.card.rank === 'Q' && t.card.suit === leadCard.suit);
               const isFirstDisc = !isDeclarer && hand.shownSuit && hand.shownSuit[0] === null && legal.every(c => c.suit !== leadCard.suit && c.suit !== trump);
+              const winning = legal.filter(c => determineTrickWinner([...hand.currentTrick, { player: 0, card: c }], trump) === 0);
+              const currWin = determineTrickWinner(hand.currentTrick, trump);
+              const partnerWinning = !isDeclarer && currWin !== hand.declarer;
+              const isLastToPlay = hand.currentTrick.length === hand.activePlayers.length - 1;
+              const nonTrumps = trump ? legal.filter(c => c.suit !== trump) : legal;
+              const lowestPool = nonTrumps.length > 0 ? nonTrumps : legal;
+              const lowestSafe = [...lowestPool].sort((a, b) => a.value - b.value)[0];
+
               if (isFirstDisc) {
                 let bestS = null, bestSc = -1;
                 for (const s of SUITS) {
@@ -3275,21 +3369,37 @@
                 recCard = bestS ? bestS[0] : [...legal].sort((a, b) => a.value - b.value)[0];
                 const sm = SUIT_META[recCard.suit];
                 ruleTip = `Сигнал првог одбацивања: пошто немаш боју ни адута, баци малу карту из своје НАЈЈАЧЕ неадутске боје — препорука: ${recCard.rank}${sm.symbol} (${sm.name}), да партнеру покажеш где си јак!`;
+              } else if (!isDeclarer && partnerWinning && isLastToPlay) {
+                recCard = lowestSafe;
+                ruleTip = `Партнер већ носи штих — не троши јаку карту, баци најнижу (${recCard.rank}${SUIT_META[recCard.suit].symbol}).`;
+              } else if (winning.length === 0) {
+                recCard = lowestSafe;
+                ruleTip = `Не можеш да преузмеш овај штих — сачувај јаке карте и баци најнижу (${recCard.rank}${SUIT_META[recCard.suit].symbol}).`;
               } else if (qOnBoard && leadCard.suit !== trump) {
                 const rider = legal.find(c => c.suit === leadCard.suit && (c.rank === 'K' || c.rank === 'A'));
                 if (rider) {
                   recCard = rider;
                   ruleTip = `Неписано правило „Свака се дама јаше, осим адутске“: преко неадутске даме (${qOnBoard.card.rank}${SUIT_META[leadCard.suit].symbol}) пребаци ${rider.rank}${SUIT_META[rider.suit].symbol}!`;
                 }
-              } else if (qOnBoard && trump && leadCard.suit === trump && hand.currentTrick.length < hand.activePlayers.length - 1 && !isDeclarer) {
+              } else if (qOnBoard && trump && leadCard.suit === trump && !isLastToPlay && !isDeclarer) {
                 ruleTip = `„Свака се дама јаше, осим адутске“: на адутску даму не мораш одмах да трошиш високог адута ако ниси последњи у штиху.`;
               }
             }
 
             if (!recCard) {
-              const best = mcSimulateCardChoice(myCards, legal, 24);
+              const best = mcSimulateCardChoice(myCards, legal, 36, 0);
               recCard = best.card;
-              const mcTxt = `Препорука потеза: ${recCard.rank}${SUIT_META[recCard.suit].symbol} (симулација: ~${best.expectedRemaining} шт. до краја).`;
+              const declVoids = (!isDeclarer && trump && hand.voidSuits && Array.isArray(hand.voidSuits[hand.declarer])) ? hand.voidSuits[hand.declarer] : [];
+              const partnerVoids = (!isDeclarer && trump && partner !== undefined && hand.voidSuits && Array.isArray(hand.voidSuits[partner])) ? hand.voidSuits[partner] : [];
+              let mcTxt = `Препорука потеза: ${recCard.rank}${SUIT_META[recCard.suit].symbol} (симулација: ~${best.expectedRemaining} шт. до краја).`;
+              if (hand.currentTrick.length === 0 && !isDeclarer && trump && recCard.suit !== trump) {
+                const sm = SUIT_META[recCard.suit];
+                if (declVoids.includes(recCard.suit)) {
+                  mcTxt = `Скраћивање адута: одигравач нема ${sm.name} ${sm.symbol} — полаз у ту боју (${recCard.rank}${sm.symbol}) га приморава да сече и троши адуте (симулација: ~${best.expectedRemaining} шт. до краја).`;
+                } else if (partnerVoids.includes(recCard.suit) && !partnerVoids.includes(trump)) {
+                  mcTxt = `Партнер нема ${sm.name} ${sm.symbol} — полаз у ту боју (${recCard.rank}${sm.symbol}) му омогућава да сече адутом (симулација: ~${best.expectedRemaining} шт. до краја).`;
+                }
+              }
               ruleTip = ruleTip ? `${ruleTip} ${mcTxt}` : mcTxt;
             }
           }
@@ -4460,6 +4570,13 @@
           [/Сигнал првог одбацивања:/g, 'First-discard signal:'],
           [/Неписано правило „Свака се дама јаше, осим адутске“:/g, 'Classic rule "Always cover a non-trump Queen":'],
           [/„Свака се дама јаше, осим адутске“:/g, '"Cover non-trump Queens, not trump Queens":'],
+          [/Партнер већ носи штих — не троши јаку карту, баци најнижу/g, 'Partner already wins this trick — save high cards and play lowest'],
+          [/Не можеш да преузмеш овај штих — сачувај јаке карте и баци најнижу/g, 'You cannot win this trick — save high cards and play lowest'],
+          [/Скраћивање адута: одигравач нема /g, 'Forcing defense: declarer is void in '],
+          [/Партнер нема /g, 'Partner is void in '],
+          [/— полаз у ту боју /g, '— leading this suit '],
+          [/га приморава да сече и троши адуте/g, 'forces them to ruff and spend trumps'],
+          [/му омогућава да сече адутом/g, 'lets them ruff with trump'],
           [/Зашто те ([^\s]+) зове \(„Зовем“\):/g, 'Why $1 invited you ("Invite"):'],
           [/Зашто ([^\s]+) даје контру на Бетл:/g, 'Why $1 gave Kontra on Betl:'],
           [/Зашто ([^\s]+) даје контру:/g, 'Why $1 gave Kontra:'],

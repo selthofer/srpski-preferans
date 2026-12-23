@@ -538,5 +538,325 @@ test('Savetnik za ruku sa istinitom bojom (A-K-J♣) koristi mcSmartDiscard i ne
   assert.ok(html.includes('else if (best.truthful)'), 'Nedostaje grana za istinitu ali rizičnu/preslabu ruku');
 });
 
+// ---------------------------------------------------------------------------
+// 8. PRAĆENJE VOID-OVA, USLOVLJENO UZORKOVANJE I REGRESIJA RUKE #12 (HARD BOT + SAVETNIK)
+// ---------------------------------------------------------------------------
+test('recordObservedVoids i reconstructVoidSuits tačno beleže i boju i adut kad igrač ne seče', () => {
+  const v = Rules.createEmptyVoidSuits();
+  // Igrač 0 seče karo adutom tref -> nema KARO, ali MOŽDA ima TREF
+  Rules.recordObservedVoids(v, 0, 'TREF', 'KARO', 'TREF');
+  assert.deepEqual(v[0], ['KARO']);
+
+  // Igrač 1 na tref baca karo (niti ima tref, niti ima adut tref) -> nema TREF
+  Rules.recordObservedVoids(v, 1, 'KARO', 'TREF', 'TREF');
+  assert.deepEqual(v[1], ['TREF']);
+
+  // Igrač 2 na herc baca pik (niti ima herc, niti seče adutom tref) -> nema ni HERC ni TREF!
+  Rules.recordObservedVoids(v, 2, 'PIK', 'HERC', 'TREF');
+  assert.deepEqual(v[2].sort(), ['HERC', 'TREF']);
+
+  // Rekonstrukcija iz trickLog + currentTrick (za oporavak iz localStorage)
+  const handStub = {
+    gameType: 'TREF',
+    trickLog: [
+      {
+        plays: [
+          { player: 1, card: card('KARO', '10') },
+          { player: 2, card: card('KARO', 'K') },
+          { player: 0, card: card('TREF', '9') }
+        ]
+      }
+    ],
+    currentTrick: [
+      { player: 0, card: card('TREF', 'A') },
+      { player: 1, card: card('KARO', '8') }
+    ]
+  };
+  const rec = Rules.reconstructVoidSuits(handStub);
+  assert.deepEqual(rec[0], ['KARO']);
+  assert.deepEqual(rec[1], ['TREF']);
+  assert.deepEqual(rec[2], []);
+
+  const norm = Rules.normalizeLoadedMatchPayload({
+    match: makeMatch(),
+    hand: {
+      phase: 'PLAYING',
+      declarer: 0,
+      gameType: 'TREF',
+      hands: [[], [], []],
+      activePlayers: [0, 1, 2],
+      trickLog: handStub.trickLog,
+      currentTrick: handStub.currentTrick
+    }
+  });
+  assert.deepEqual(norm.hand.voidSuits[0], ['KARO']);
+  assert.deepEqual(norm.hand.voidSuits[1], ['TREF']);
+});
+
+test('sampleConditionedHands poštuje zabranjene (void) boje sa i bez 2 karte u talonu', () => {
+  const unseen = [
+    card('KARO', '7'), card('KARO', '8'), card('KARO', '9'), card('KARO', 'Q'),
+    card('TREF', '7'), card('TREF', '8'), card('TREF', 'Q'), card('TREF', 'K'),
+    card('PIK', '8'), card('PIK', 'A'),
+    card('HERC', '7'), card('HERC', '8'), card('HERC', 'J'), card('HERC', 'K')
+  ]; // 14 karata = 6 za P0 + 6 za P2 + 2 odbačene (extra = 2)
+  const voidSuits = { 0: ['KARO'], 1: ['TREF'], 2: ['HERC'] };
+
+  let seed = 1234567;
+  const rng = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let i = 0; i < 80; i++) {
+    const deal = Rules.sampleConditionedHands({
+      unseen,
+      otherSeats: [0, 2],
+      needBySeat: { 0: 6, 2: 6 },
+      voidSuits,
+      rng
+    });
+    assert.equal(deal[0].length, 6);
+    assert.equal(deal[2].length, 6);
+    assert.ok(deal[0].every(c => c.suit !== 'KARO'), 'P0 ne sme dobiti KARO');
+    assert.ok(deal[2].every(c => c.suit !== 'HERC'), 'P2 ne sme dobiti HERC');
+    const ids = new Set([...deal[0], ...deal[2]].map(c => c.id));
+    assert.equal(ids.size, 12, 'Sve podeljene karte moraju biti jedinstvene');
+  }
+});
+
+test('Regresija ruke #12: Hard bot i Savetnik čuvaju Q♣ na štihu #2 i izbegavaju Q♠ na štihu #4', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+
+  // Minimalno sandbox okruženje za pozivanje stvarnih bot/coach funkcija iz index.html
+  const makeEl = () => ({
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    style: {},
+    dataset: {},
+    addEventListener() {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    appendChild() {},
+    closest: () => null,
+    textContent: '',
+    innerHTML: '',
+    value: '',
+    checked: false
+  });
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    Set,
+    Map,
+    Array,
+    Object,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    parseInt,
+    parseFloat,
+    isNaN,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr' },
+      body: makeEl(),
+      getElementById: () => makeEl(),
+      querySelectorAll: () => [],
+      querySelector: () => makeEl(),
+      createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }),
+      addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules,
+      addEventListener() {},
+      innerWidth: 1440,
+      AudioContext: null,
+      webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hookCode = `
+    globalThis.__testApi = {
+      setMatchAndHand(m, h, diff) {
+        match = m;
+        hand = h;
+        soloAssistConfig.botDifficulty = diff || 'hard';
+        soloAssistConfig.beginnerMode = true;
+        coachCache = { key: '', value: null };
+      },
+      runBot(p) {
+        let picked = null;
+        const origPlay = playCard;
+        playCard = (pl, cid) => { picked = { player: pl, cardId: cid }; };
+        try { botPlayCard(p); } finally { playCard = origPlay; }
+        return picked;
+      },
+      runCoach() {
+        coachCache = { key: '', value: null };
+        return getBeginnerAdvice();
+      },
+      toEng(s) {
+        return cirToEng(s);
+      }
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  assert.ok(lastIifeIdx > 0, 'Očekivan IIFE završetak u index.html');
+  const instrumented = mainScript.slice(0, lastIifeIdx) + hookCode + mainScript.slice(lastIifeIdx);
+  vm.runInContext(instrumented, sandbox);
+  const api = sandbox.__testApi;
+
+  // ---- ŠTIH #2 iz ruke #12 ----
+  // T(0) odigravač (TREF, rekontra, kontraGiver=2 Jovan).
+  // Štih #1: M:10♦, J:K♦, T:9♣ -> T (T nema KARO).
+  // Štih #2: T:A♣, M:8♦ (M nema TREF), na potezu Jovan (2) sa {7♣, 8♣, Q♣}.
+  const hTrick2 = {
+    phase: 'PLAYING',
+    declarer: 0,
+    gameType: 'TREF',
+    isHandGame: false,
+    kontraFactor: 4,
+    kontraGiver: 2,
+    inviter: null,
+    following: [true, true, true],
+    activePlayers: [0, 1, 2],
+    originalTalon: [card('TREF', 'J'), card('PIK', 'K')],
+    bidHistory: [],
+    kontraLeadSuit: null,
+    shownSuit: [null, 'KARO', null],
+    partnerExplainNote: '',
+    trickNumber: 2,
+    trickResolving: false,
+    tricksWon: [1, 0, 0],
+    currentTrick: [
+      { player: 0, card: card('TREF', 'A') },
+      { player: 1, card: card('KARO', '8') }
+    ],
+    hands: [
+      [card('PIK', '7'), card('PIK', '9'), card('PIK', '10'), card('PIK', 'K'), card('TREF', '10'), card('TREF', 'J'), card('TREF', 'K'), card('HERC', 'Q')],
+      [card('PIK', 'J'), card('PIK', 'Q'), card('KARO', '7'), card('KARO', '9'), card('KARO', 'J'), card('HERC', '9'), card('HERC', '10'), card('HERC', 'A')],
+      [card('PIK', '8'), card('PIK', 'A'), card('KARO', 'A'), card('TREF', '7'), card('TREF', '8'), card('TREF', 'Q'), card('HERC', '7'), card('HERC', '8'), card('HERC', 'K')]
+    ],
+    playedCardIds: new Set(['KARO_10', 'KARO_K', 'TREF_9', 'TREF_A', 'KARO_8']),
+    voidSuits: { 0: ['KARO'], 1: ['TREF'], 2: [] },
+    turn: 2
+  };
+  api.setMatchAndHand(makeMatch({ handNumber: 12 }), hTrick2, 'hard');
+  const jovanPick = api.runBot(2);
+  assert.equal(jovanPick.cardId, 'TREF_7', 'Hard bot Jovan na štihu #2 mora baciti 7♣ ispod A♣ (nikako Q♣!)');
+
+  // Proveri i Savetnika kada igrač (0) prati i ne može da preuzme štih
+  const hCoachLostTrick = {
+    ...hTrick2,
+    declarer: 2,
+    kontraGiver: 0,
+    turn: 0,
+    currentTrick: [
+      { player: 2, card: card('TREF', 'A') },
+      { player: 1, card: card('KARO', '8') }
+    ],
+    hands: [hTrick2.hands[2], hTrick2.hands[1], hTrick2.hands[0]],
+    voidSuits: { 0: [], 1: ['TREF'], 2: ['KARO'] }
+  };
+  api.setMatchAndHand(makeMatch({ handNumber: 12 }), hCoachLostTrick, 'hard');
+  const coachLost = api.runCoach();
+  assert.equal(coachLost.recommendedCardId, 'TREF_7', 'Savetnik mora preporučiti 7♣ kad se štih ne može preuzeti');
+  assert.ok(coachLost.text.includes('Не можеш да преузмеш'), 'Savetnik treba da objasni čuvanje jakih karata');
+  assert.ok(api.toEng(coachLost.text).includes('You cannot win this trick'), 'ENG prevod za izgubljen štih mora raditi');
+
+  // ---- ŠTIH #4 iz ruke #12 ----
+  // Posle štiha #3 (T:10♠, M:J♠, J:8♠ -> M), Milan (1) je na polazu!
+  // Milan zna da T nema KARO i da sam nema TREF; sa CRN MC + voidSuits NE SME da krene u Q♠!
+  const hTrick4 = {
+    phase: 'PLAYING',
+    declarer: 0,
+    gameType: 'TREF',
+    isHandGame: false,
+    kontraFactor: 4,
+    kontraGiver: 2,
+    inviter: null,
+    following: [true, true, true],
+    activePlayers: [0, 1, 2],
+    originalTalon: [card('TREF', 'J'), card('PIK', 'K')],
+    bidHistory: [],
+    kontraLeadSuit: null,
+    shownSuit: [null, 'KARO', null],
+    partnerExplainNote: '',
+    trickNumber: 4,
+    trickResolving: false,
+    tricksWon: [2, 1, 0],
+    currentTrick: [],
+    hands: [
+      [card('PIK', '7'), card('PIK', '9'), card('PIK', 'K'), card('TREF', '10'), card('TREF', 'J'), card('TREF', 'K'), card('HERC', 'Q')],
+      [card('PIK', 'Q'), card('KARO', '7'), card('KARO', '9'), card('KARO', 'J'), card('HERC', '9'), card('HERC', '10'), card('HERC', 'A')],
+      [card('PIK', 'A'), card('KARO', 'A'), card('TREF', '8'), card('TREF', 'Q'), card('HERC', '7'), card('HERC', '8'), card('HERC', 'K')]
+    ],
+    playedCardIds: new Set(['KARO_10', 'KARO_K', 'TREF_9', 'TREF_A', 'KARO_8', 'TREF_7', 'PIK_10', 'PIK_J', 'PIK_8']),
+    voidSuits: { 0: ['KARO'], 1: ['TREF'], 2: [] },
+    turn: 1
+  };
+  api.setMatchAndHand(makeMatch({ handNumber: 12 }), hTrick4, 'hard');
+  let qPikCount = 0;
+  for (let run = 0; run < 5; run++) {
+    const milanPick = api.runBot(1);
+    if (milanPick.cardId === 'PIK_Q') qPikCount++;
+  }
+  assert.equal(qPikCount, 0, 'Hard bot Milan na štihu #4 NE SME da krene u Q♠ (mora A♥ ili skraćivanje aduta u KARO)');
+
+  // Proveri i Savetnika u situaciji kad partner već nosi štih kao poslednji na potezu
+  const hCoachPartnerWins = {
+    ...hTrick4,
+    declarer: 2,
+    kontraGiver: 1,
+    turn: 0,
+    currentTrick: [
+      { player: 2, card: card('HERC', 'Q') },
+      { player: 1, card: card('HERC', 'A') }
+    ],
+    hands: [
+      [card('HERC', '7'), card('HERC', 'K'), card('PIK', '8')],
+      [card('PIK', 'Q'), card('KARO', '7')],
+      [card('PIK', 'K'), card('TREF', 'K')]
+    ],
+    voidSuits: { 0: [], 1: ['TREF'], 2: ['KARO'] }
+  };
+  api.setMatchAndHand(makeMatch({ handNumber: 12 }), hCoachPartnerWins, 'hard');
+  const coachPartner = api.runCoach();
+  assert.equal(coachPartner.recommendedCardId, 'HERC_7', 'Savetnik ne sme da prebaci partnerovog A♥ kraljem K♥');
+  assert.ok(coachPartner.text.includes('Партнер већ носи штих'), 'Savetnik treba da objasni da partner već nosi štih');
+  assert.ok(api.toEng(coachPartner.text).includes('Partner already wins this trick'), 'ENG prevod za partner-nosi mora raditi');
+
+  // Proveri i Savetnika u Milanovoj poziciji na štihu #4 (skraćivanje aduta jer odigravač nema KARO!)
+  const hCoachForce = {
+    ...hTrick4,
+    declarer: 1,
+    kontraGiver: 2,
+    turn: 0,
+    hands: [hTrick4.hands[1], hTrick4.hands[0], hTrick4.hands[2]],
+    voidSuits: { 0: ['TREF'], 1: ['KARO'], 2: [] },
+    shownSuit: ['KARO', null, null],
+    originalTalon: [card('TREF', 'J'), card('PIK', 'K')]
+  };
+  api.setMatchAndHand(makeMatch({ handNumber: 12 }), hCoachForce, 'hard');
+  const coachForce = api.runCoach();
+  assert.notEqual(coachForce.recommendedCardId, 'PIK_Q', 'Savetnik na štihu #4 NE SME da preporuči Q♠');
+  assert.equal(coachForce.recommendedCardId.startsWith('KARO_'), true, 'Savetnik treba da preporuči KARO za skraćivanje aduta');
+  assert.ok(coachForce.text.includes('Скраћивање адута'), 'Savetnik treba da objasni skraćivanje aduta');
+  assert.ok(api.toEng(coachForce.text).includes('Forcing defense: declarer is void in'), 'ENG prevod za skraćivanje aduta mora raditi');
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

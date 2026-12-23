@@ -737,7 +737,148 @@
   }
 
   // =========================================================================
-  // 9. PERSISTENCE RECOVERY HELPERS (srpski_preferans_active_match)
+  // 9. VOID TRACKING & CONDITIONED SAMPLING (shared by Hard Bot & Coach)
+  // =========================================================================
+  function createEmptyVoidSuits() {
+    return { 0: [], 1: [], 2: [] };
+  }
+
+  function recordObservedVoids(voidSuits, player, cardSuit, leadSuit, trump) {
+    if (!voidSuits || !leadSuit || cardSuit === leadSuit) return voidSuits;
+    if (!Array.isArray(voidSuits[player])) voidSuits[player] = [];
+    if (!voidSuits[player].includes(leadSuit)) voidSuits[player].push(leadSuit);
+    // iPREF od. 9: ako igrač nije pratio boju niti sekao adutom, nema ni aduta!
+    if (trump && cardSuit !== trump && !voidSuits[player].includes(trump)) {
+      voidSuits[player].push(trump);
+    }
+    return voidSuits;
+  }
+
+  function reconstructVoidSuits(hand) {
+    const vs = createEmptyVoidSuits();
+    if (!hand || !hand.gameType || !GAME_TYPES[hand.gameType]) return vs;
+    const trump = GAME_TYPES[hand.gameType].trump;
+    const processPlays = (plays) => {
+      if (!Array.isArray(plays) || plays.length < 2) return;
+      const leadSuit = plays[0] && plays[0].card ? plays[0].card.suit : null;
+      if (!leadSuit) return;
+      for (let i = 1; i < plays.length; i++) {
+        const pl = plays[i];
+        if (pl && pl.card) recordObservedVoids(vs, pl.player, pl.card.suit, leadSuit, trump);
+      }
+    };
+    if (Array.isArray(hand.trickLog)) {
+      hand.trickLog.forEach(t => processPlays(t && t.plays));
+    }
+    processPlays(hand.currentTrick);
+    return vs;
+  }
+
+  /**
+   * Uslovljeno uzorkovanje protivničkih karata koje striktno poštuje poznate prazne boje (voidSuits).
+   * Koriste ga i Hard botovi i Savetnik (sa Common Random Numbers za poređenje bez šuma).
+   */
+  function sampleConditionedHands({ unseen, otherSeats, needBySeat, voidSuits, forbiddenIdsBySeat = null, rng = Math.random }) {
+    const voidSets = {};
+    const forbSets = {};
+    for (const p of otherSeats) {
+      voidSets[p] = new Set((voidSuits && Array.isArray(voidSuits[p])) ? voidSuits[p] : []);
+      forbSets[p] = new Set((forbiddenIdsBySeat && Array.isArray(forbiddenIdsBySeat[p])) ? forbiddenIdsBySeat[p] : []);
+    }
+
+    // Dva protivnika (ili jedan aktivan + jedan pauzira): rasporedi po ograničenjima
+    const ordered = [...otherSeats].sort((a, b) =>
+      (voidSets[b].size + forbSets[b].size) - (voidSets[a].size + forbSets[a].size)
+    );
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const pool = shuffleDeck(unseen, rng);
+      const assigned = {};
+      let ok = true;
+
+      if (ordered.length === 2) {
+        const pA = ordered[0];
+        const pB = ordered[1];
+        const needA = needBySeat[pA] || 0;
+        const needB = needBySeat[pB] || 0;
+        const vA = voidSets[pA];
+        const vB = voidSets[pB];
+        const fA = forbSets[pA];
+        const fB = forbSets[pB];
+
+        // Karte koje sme da drži samo pA (jer je pB void ili mu je karta zabranjena) i obrnuto
+        const onlyA = [];
+        const onlyB = [];
+        const both = [];
+        const neither = [];
+        for (const c of pool) {
+          const okA = !vA.has(c.suit) && !fA.has(c.id);
+          const okB = !vB.has(c.suit) && !fB.has(c.id);
+          if (okA && !okB) onlyA.push(c);
+          else if (!okA && okB) onlyB.push(c);
+          else if (okA && okB) both.push(c);
+          else neither.push(c);
+        }
+
+        // Koliko viška karata ostaje van ruku ova 2 igrača (npr. 2 bačene u talon)
+        const extra = pool.length - (needA + needB);
+        // Ako je extra === 0, SVE onlyA moraju kod pA i SVE onlyB moraju kod pB.
+        // Kad extra > 0 (npr. 2 bačene karte u talonu), najviše `extra` karata sme otići u talon.
+        const maxDiscardFromOnlyA = Math.min(onlyA.length, extra);
+        const minTakeA = Math.max(0, onlyA.length - maxDiscardFromOnlyA);
+        const maxDiscardFromOnlyB = Math.min(onlyB.length, extra);
+        const minTakeB = Math.max(0, onlyB.length - maxDiscardFromOnlyB);
+
+        if (minTakeA > needA || minTakeB > needB) {
+          ok = false;
+        } else {
+          // Izmešaj prioritete ali garantuj bar minTakeA / minTakeB
+          const takeOnlyA = onlyA.slice(0, Math.min(onlyA.length, needA));
+          const takeOnlyB = onlyB.slice(0, Math.min(onlyB.length, needB));
+          const remA = needA - takeOnlyA.length;
+          const remB = needB - takeOnlyB.length;
+          if (remA + remB > both.length) {
+            ok = false;
+          } else {
+            assigned[pA] = [...takeOnlyA, ...both.slice(0, remA)];
+            assigned[pB] = [...takeOnlyB, ...both.slice(remA, remA + remB)];
+          }
+        }
+      } else {
+        let rem = pool;
+        for (const p of ordered) {
+          const need = needBySeat[p] || 0;
+          const v = voidSets[p];
+          const f = forbSets[p];
+          const allowed = rem.filter(c => !v.has(c.suit) && !f.has(c.id));
+          if (allowed.length < need) {
+            ok = false;
+            break;
+          }
+          const picked = allowed.slice(0, need);
+          const pickedIds = new Set(picked.map(c => c.id));
+          assigned[p] = picked;
+          rem = rem.filter(c => !pickedIds.has(c.id));
+        }
+      }
+
+      if (ok) return assigned;
+    }
+
+    // Bezbedan fallback ako podaci imaju nekonzistentna ograničenja
+    const fallback = shuffleDeck(unseen, rng);
+    const assigned = {};
+    let off = 0;
+    for (const p of otherSeats) {
+      const need = needBySeat[p] || 0;
+      assigned[p] = fallback.slice(off, off + need);
+      off += need;
+    }
+    return assigned;
+  }
+
+  // =========================================================================
+  // 10. PERSISTENCE RECOVERY HELPERS (srpski_preferans_active_match)
   // =========================================================================
   function normalizeLoadedMatchPayload(p) {
     if (!p || !p.match || !p.hand || !Array.isArray(p.hand.hands) || p.hand.hands.length !== 3) {
@@ -754,6 +895,13 @@
     hand.playedCardIds = new Set(Array.isArray(hand.playedCardIds) ? hand.playedCardIds : []);
     if (!Array.isArray(hand.currentTrick)) hand.currentTrick = [];
     if (!Array.isArray(hand.activePlayers)) hand.activePlayers = [];
+    if (!hand.voidSuits || typeof hand.voidSuits !== 'object') {
+      hand.voidSuits = reconstructVoidSuits(hand);
+    } else {
+      for (const s of [0, 1, 2]) {
+        if (!Array.isArray(hand.voidSuits[s])) hand.voidSuits[s] = [];
+      }
+    }
 
     const fullTrickPending = (
       hand.phase === 'PLAYING' &&
@@ -826,6 +974,10 @@
     hasTruthfulSansShape,
     countTrumpTricks,
     evaluateFollowRezoni,
+    createEmptyVoidSuits,
+    recordObservedVoids,
+    reconstructVoidSuits,
+    sampleConditionedHands,
     normalizeLoadedMatchPayload
   };
 });
