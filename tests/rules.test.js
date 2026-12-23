@@ -1119,5 +1119,166 @@ test('callHistory normalizacija, izolacija soloAssistConfig, Tabla toggle, Иг�
   assert.equal(api.toLat('Љубав'), 'Ljubav');
 });
 
+// ---------------------------------------------------------------------------
+// 10. WINDOWS CHROME: REZERVNI GLAS, FONETSKA ADAPTACIJA, UPUTSTVO I OSVEŽAVANJE GLASOVA
+// ---------------------------------------------------------------------------
+test('Windows Chrome bez sr/hr/bs glasova koristi rezervni glas (ne ćuti), uputstvo i 🔄 Osveži nalaze Microsoft Matej', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+
+  const makeEl = (tag = 'div', id = '') => {
+    const classes = new Set();
+    const attrs = {};
+    const listeners = {};
+    const el = {
+      tagName: String(tag).toUpperCase(), id,
+      style: { setProperty() {} }, dataset: {}, children: [],
+      textContent: '', _innerHTML: '', value: '', checked: false, disabled: false,
+      offsetHeight: 56, className: '',
+      classList: {
+        add(...cs) { cs.forEach(c => classes.add(c)); },
+        remove(...cs) { cs.forEach(c => classes.delete(c)); },
+        toggle(c, force) {
+          const next = force === undefined ? !classes.has(c) : Boolean(force);
+          if (next) classes.add(c); else classes.delete(c);
+          return next;
+        },
+        contains(c) { return classes.has(c); }
+      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+      click() { (listeners.click || []).forEach(fn => fn({ currentTarget: el, preventDefault() {} })); },
+      appendChild(child) { el.children.push(child); return child; },
+      querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+      scrollIntoView() {}
+    };
+    Object.defineProperty(el, 'innerHTML', {
+      get() { return el._innerHTML; },
+      set(v) { el._innerHTML = String(v); if (v === '') el.children = []; }
+    });
+    Object.defineProperty(el, 'options', { get() { return el.children; } });
+    return el;
+  };
+  const els = {};
+  const getEl = (id) => (els[id] = els[id] || makeEl('div', id));
+  const headerEl = makeEl('header', 'top-header');
+
+  const spoken = [];
+  function MockUtterance(text) { this.text = text; this.voice = null; this.lang = ''; this.pitch = 1; this.rate = 1; }
+  // Podrazumevani Windows 11 + Google Chrome: nema nijednog sr/hr/bs glasa
+  const mockVoices = [
+    { name: 'Microsoft David - English (United States)', lang: 'en-US', voiceURI: 'ms-david', default: true },
+    { name: 'Google polski', lang: 'pl-PL', voiceURI: 'g-pl', default: false }
+  ];
+  const mockSynth = {
+    getVoices: () => mockVoices.slice(),
+    speak: (u) => spoken.push({ text: u.text, lang: u.lang, voice: u.voice ? u.voice.name : null }),
+    cancel: () => {}, resume: () => {}, addEventListener: () => {},
+    speaking: false, pending: false, paused: false
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', style: { setProperty() {} } },
+      body: makeEl('body'),
+      getElementById: getEl,
+      querySelector: (sel) => sel === 'header' ? headerEl : null,
+      querySelectorAll: () => [],
+      createElement: (tag) => makeEl(tag),
+      createTreeWalker: () => ({ nextNode: () => null }),
+      addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, speechSynthesis: mockSynth, SpeechSynthesisUtterance: MockUtterance,
+      addEventListener() {}, innerWidth: 1280, AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__voiceApi = {
+      getConfigs: () => ({ display: displayConfig, solo: soloAssistConfig }),
+      speak: (seat, txt, opts) => speakPlayerAction(seat, txt, opts || {}),
+      resolve: (seat) => resolvePlayerVoice(seat),
+      adapt: (t, l) => adaptTextForVoiceLang(t, l),
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__voiceApi;
+  const { display, solo } = api.getConfigs();
+
+  // A) Otvaranje podešavanja: status prijavljuje rezervni glas i lista SVE detektovane glasove
+  getEl('modal-settings').classList.add('hidden');
+  getEl('btn-settings').click();
+  const status1 = getEl('voice-device-status').textContent;
+  assert.ok(status1.includes('Google polski'), `Status mora navesti rezervni glas, dobijeno: ${status1}`);
+  const optTexts = Array.from(getEl('cfg-voice-0').options, o => o.textContent);
+  assert.ok(optTexts.some(t => t.startsWith('• Microsoft David')), 'Lista mora sadržati • Microsoft David');
+  assert.ok(optTexts.some(t => t.startsWith('• Google polski')), 'Lista mora sadržati • Google polski');
+
+  // B) Izgovor NE sme ostati voice=null + lang=sr-RS (Windows Chrome tada tiho odbaci najavu)
+  display.voiceEnabled = true;
+  const r0 = api.resolve(0);
+  assert.equal(r0.isFallback, true);
+  assert.equal(r0.voice.name, 'Google polski', 'Prioritet rezervnog glasa: sl -> pl -> cs/sk -> it/es/de -> podrazumevani');
+  assert.equal(api.speak(0, 'Moje, četiri'), true);
+  const last1 = spoken[spoken.length - 1];
+  assert.equal(last1.voice, 'Google polski');
+  assert.equal(last1.lang, 'pl-PL');
+  assert.equal(last1.text, 'Moje, czetiri', 'Poljski glas dobija fonetsku adaptaciju č -> cz');
+  assert.equal(api.adapt('Šest, Đorđe, žir', 'en-US'), 'Shest, Djordje, zhir');
+  assert.equal(api.adapt('Moje, četiri', 'hr-HR'), 'Moje, četiri');
+
+  // C) Uputstvo za glasove se otvara/zatvara uz aria-expanded
+  getEl('voice-help-box').classList.add('hidden');
+  getEl('btn-toggle-voice-help').click();
+  assert.equal(getEl('voice-help-box').classList.contains('hidden'), false);
+  assert.equal(getEl('btn-toggle-voice-help').getAttribute('aria-expanded'), 'true');
+  getEl('btn-toggle-voice-help').click();
+  assert.equal(getEl('voice-help-box').classList.contains('hidden'), true);
+  assert.equal(getEl('btn-toggle-voice-help').getAttribute('aria-expanded'), 'false');
+
+  // D) Korisnik instalira Microsoft Matej (Windows Settings -> Speech) i klikne 🔄 Osveži glasove
+  mockVoices.push({ name: 'Microsoft Matej - Croatian (Croatia)', lang: 'hr-HR', voiceURI: 'hr-matej', default: false });
+  getEl('btn-refresh-voices').click();
+  const r1 = api.resolve(0);
+  assert.equal(r1.isFallback, false);
+  assert.equal(r1.voice.name, 'Microsoft Matej - Croatian (Croatia)');
+  api.speak(0, 'Moje, četiri');
+  const last2 = spoken[spoken.length - 1];
+  assert.equal(last2.voice, 'Microsoft Matej - Croatian (Croatia)');
+  assert.equal(last2.lang, 'hr-HR');
+  assert.equal(last2.text, 'Moje, četiri', 'Domaći glas ne sme dobiti poljsku adaptaciju');
+  const status2 = getEl('voice-device-status').textContent;
+  assert.ok(status2.includes('Пронађено гласова за наш језик: 1 (hr-HR)'), `Status posle osvežavanja: ${status2}`);
+  assert.ok(Array.from(getEl('cfg-voice-1').options, o => o.textContent).some(t => t.startsWith('★ Microsoft Matej')));
+
+  // E) ENG prevodi: bez oštećenih reči i bez kolizija kratkih fragmenata
+  const eFb = api.toEng(status1);
+  assert.ok(eFb.startsWith('No local sr/hr/bs voice found — currently using browser fallback voice (Google polski)'), eFb);
+  assert.equal(api.toEng('Подешавањима'), 'Settings');
+  assert.ok(!/Under/.test(api.toEng('Подешавања')), 'Под NE sme da se zameni unutar reči Подешавања');
+  assert.equal(api.toEng('Под '), 'Under ');
+  assert.equal(api.toEng('(преузми Српски / Хрватски / Босански).'), '(download Serbian / Croatian / Bosnian).');
+  assert.ok(api.toEng('Препорука: имаш предност — кликни „Моје (3)“.').includes('you have priority — click "Hold (3)".'),
+    'Regex saveta „кликни „Моје““ mora i dalje da radi');
+  assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(api.toEng(status2)), 'ENG status ne sme sadržati ćirilicu');
+
+  // F) soloAssistConfig ostaje izolovan od glasovnih podešavanja
+  assert.equal('voiceEnabled' in solo, false);
+  assert.equal('voicePlayers' in solo, false);
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

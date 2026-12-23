@@ -755,6 +755,29 @@
               </div>
             </div>
             <p id="voice-device-status" class="text-[11px] text-slate-400 leading-snug"></p>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button id="btn-refresh-voices" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200 transition">🔄 Освежи гласове</button>
+              <button id="btn-toggle-voice-help" type="button" aria-expanded="false" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-emerald-700/50 text-[11px] font-semibold text-emerald-200 transition">❓ Упутство за гласове (Windows / Android / iPad)</button>
+            </div>
+            <div id="voice-help-box" class="hidden bg-slate-900/95 border border-slate-700/80 rounded-lg p-2.5 text-[11px] text-slate-300 space-y-2 leading-relaxed">
+              <div>
+                <div class="font-bold text-amber-300">1. Windows 10/11 — најлакше без инсталације (Microsoft Edge):</div>
+                <p>Отвори ову исту страницу у <strong>Microsoft Edge</strong> прегледачу. Edge већ има уграђене природне гласове за сва 3 језика: <strong>Српски</strong> (Nicholas/Sophie), <strong>Хрватски</strong> (Srećko/Gabrijela) и <strong>Босански</strong> (Goran/Vesna).</p>
+              </div>
+              <div>
+                <div class="font-bold text-emerald-300">2. Windows 10/11 — за Google Chrome (инсталација Windows гласа):</div>
+                <p>Chrome на Windows-у нема уграђен српски/хрватски/босански облачни глас, већ чита гласове из Windows система. Да додаш домаћи глас:</p>
+                <ol class="list-decimal pl-4 space-y-0.5 text-slate-200">
+                  <li>Отвори <strong>Windows Settings (Win + I) → Time &amp; language → Speech</strong>.</li>
+                  <li>Под <strong>Manage voices</strong> кликни <strong>Add voices</strong>, пронађи <strong>Croatian (Хрватски — Microsoft Matej)</strong> и кликни <strong>Add</strong> (или кроз <em>Language &amp; region → Add a language → Hrvatski</em> уз укључен <em>Text-to-speech</em>).</li>
+                  <li>Сачекај 1–2 минута да се глас преузме, затим <strong>потпуно затвори све прозоре Chrome-а и поново га покрени</strong>.</li>
+                </ol>
+              </div>
+              <div>
+                <div class="font-bold text-sky-300">3. Android и iPad / iPhone:</div>
+                <p><strong>Android (Chrome):</strong> <em>Settings → Accessibility → Text-to-speech output → ⚙️ Speech Services by Google → Install voice data</em> (преузми Српски / Хрватски / Босански).<br/><strong>iPad / iPhone:</strong> <em>Settings → Accessibility → Spoken Content → Voices → Croatian (Lana)</em>.</p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -876,6 +899,11 @@
           <p class="text-[11px] sm:text-xs text-slate-300"><code>Enter</code> / <code>Space</code> — следећа рука, наставак талона или потврда одбацивања • <code>Esc</code> — затварање прозора • <code>Ctrl+Z</code> — поништи потез (само соло).</p>
         </div>
 
+        <div class="bg-slate-950/70 border border-emerald-900/60 rounded-xl p-3 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">🗣️ Гласовне најаве за слабовиде</div>
+          <p class="text-[11px] sm:text-xs text-slate-300">У <strong>Подешавањима</strong> (или дугметом <strong>🗣️ Глас</strong>) можеш укључити изговор лицитације, адута и одговора за сваког играча. На Windows рачунару за најприродније српске, хрватске и босанске гласове препоручујемо <strong>Microsoft Edge</strong>, а за <strong>Google Chrome</strong> инсталирај <em>Croatian (Microsoft Matej)</em> у <em>Windows Settings → Time &amp; language → Speech → Add voices</em> и рестартуј Chrome.</p>
+        </div>
+
         <div class="pt-1 flex flex-wrap gap-3 text-[11px] text-amber-300/90" data-no-i18n="true">
           <a href="https://www.ipref.com/pravila-preferansa.html" target="_blank" rel="noopener" class="underline hover:text-amber-200">iPREF: Pravila preferansa ↗</a>
           <a href="https://www.ipref.com/pravila-sudjenja.html" target="_blank" rel="noopener" class="underline hover:text-amber-200">iPREF: Pravila suđenja (Dodatak) ↗</a>
@@ -984,28 +1012,35 @@
       const SPOKEN_SUIT_WORDS = { PIK: 'Pik', KARO: 'Karo', HERC: 'Herc', TREF: 'Tref', BETL: 'Betl', SANS: 'Sans' };
       let availableVoices = [];
       let speechUnlocked = false;
-      let _voicesPolled = false;
 
       function hasSpeechSupport() {
         return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
       }
 
-      function refreshVoices() {
-        if (!hasSpeechSupport()) return;
+      function syncAvailableVoices() {
+        if (!hasSpeechSupport()) return [];
         try {
           const list = window.speechSynthesis.getVoices();
-          availableVoices = Array.isArray(list) ? list : [];
-        } catch (e) {
-          availableVoices = [];
-        }
+          if (Array.isArray(list)) {
+            availableVoices = list;
+          }
+        } catch (e) {}
+        return availableVoices;
+      }
+
+      function refreshVoices() {
+        if (!hasSpeechSupport()) return;
+        syncAvailableVoices();
         const modal = document.getElementById('modal-settings');
         if (modal && !modal.classList.contains('hidden')) {
           populateVoiceSelects();
+          try { applyLanguageToDOM(); } catch (e) {}
         }
       }
 
       if (hasSpeechSupport()) {
-        refreshVoices();
+        // Pri pokretanju samo sinhronizuj listu (DOM prevod još nije inicijalizovan)
+        syncAvailableVoices();
         try {
           if (typeof window.speechSynthesis.addEventListener === 'function') {
             window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
@@ -1013,6 +1048,10 @@
             window.speechSynthesis.onvoiceschanged = refreshVoices;
           }
         } catch (e) {}
+        // Chrome na desktopu ponekad asinhrono učita glasove bez ponovnog voiceschanged događaja
+        setTimeout(() => {
+          if (availableVoices.length === 0) refreshVoices();
+        }, 600);
       }
 
       function unlockSpeechOnGesture() {
@@ -1031,7 +1070,44 @@
         });
       }
 
+      function pickBestFallbackVoice(voices) {
+        if (!Array.isArray(voices) || voices.length === 0) return null;
+        const priorityGroups = [['sl'], ['pl'], ['cs', 'sk'], ['it', 'es', 'de']];
+        for (const prefixes of priorityGroups) {
+          const found = voices.find(v => {
+            const l = String((v && v.lang) || '').toLowerCase();
+            return prefixes.some(p => l.startsWith(p));
+          });
+          if (found) return found;
+        }
+        return voices.find(v => v && v.default) || voices[0];
+      }
+
+      function adaptTextForVoiceLang(latinText, lang) {
+        const text = String(latinText || '');
+        const l = String(lang || '').toLowerCase();
+        if (
+          l.startsWith('sr') || l.startsWith('hr') || l.startsWith('bs') ||
+          l.startsWith('sh') || l.startsWith('sl') || l.startsWith('cs') || l.startsWith('sk')
+        ) {
+          return text;
+        }
+        if (l.startsWith('pl')) {
+          return text
+            .replace(/[čć]/g, 'cz').replace(/[ČĆ]/g, 'Cz')
+            .replace(/š/g, 'sz').replace(/Š/g, 'Sz')
+            .replace(/ž/g, 'ż').replace(/Ž/g, 'Ż')
+            .replace(/đ/g, 'dź').replace(/Đ/g, 'Dź');
+        }
+        return text
+          .replace(/[čć]/g, 'ch').replace(/[ČĆ]/g, 'Ch')
+          .replace(/š/g, 'sh').replace(/Š/g, 'Sh')
+          .replace(/ž/g, 'zh').replace(/Ž/g, 'Zh')
+          .replace(/đ/g, 'dj').replace(/Đ/g, 'Dj');
+      }
+
       function resolvePlayerVoice(seat, overrideChoice = null) {
+        if (availableVoices.length === 0) syncAvailableVoices();
         const defChoices = ['sr-RS', 'hr-HR', 'bs-BA'];
         const choice = overrideChoice || (displayConfig.voicePlayers && displayConfig.voicePlayers[seat]) || defChoices[seat] || 'sr-RS';
         if (choice === 'off') return null;
@@ -1039,21 +1115,57 @@
         if (String(choice).startsWith('voice:')) {
           const targetId = String(choice).slice(6);
           const exact = availableVoices.find(v => v.voiceURI === targetId || v.name === targetId);
+          if (exact) {
+            return {
+              voice: exact,
+              lang: exact.lang || defChoices[seat] || 'sr-RS',
+              pitch: prosody.pitch,
+              rate: prosody.rate,
+              isFallback: false
+            };
+          }
+        }
+        const prefix = String(choice).startsWith('voice:')
+          ? (defChoices[seat] || 'sr-RS').slice(0, 2).toLowerCase()
+          : String(choice).slice(0, 2).toLowerCase();
+        const directMatches = availableVoices.filter(v => String((v && v.lang) || '').toLowerCase().startsWith(prefix));
+        if (directMatches.length > 0) {
+          const picked = directMatches[seat % directMatches.length];
           return {
-            voice: exact || null,
-            lang: (exact && exact.lang) ? exact.lang : (defChoices[seat] || 'sr-RS'),
+            voice: picked,
+            lang: picked.lang || choice,
             pitch: prosody.pitch,
-            rate: prosody.rate
+            rate: prosody.rate,
+            isFallback: false
           };
         }
-        const prefix = String(choice).slice(0, 2).toLowerCase();
-        const directMatch = availableVoices.find(v => String((v && v.lang) || '').toLowerCase().startsWith(prefix));
-        const regionalMatch = directMatch || getSouthSlavicVoices()[0] || null;
+        const regional = getSouthSlavicVoices();
+        if (regional.length > 0) {
+          const picked = regional[seat % regional.length];
+          return {
+            voice: picked,
+            lang: picked.lang || choice,
+            pitch: prosody.pitch,
+            rate: prosody.rate,
+            isFallback: false
+          };
+        }
+        if (availableVoices.length > 0) {
+          const fb = pickBestFallbackVoice(availableVoices);
+          return {
+            voice: fb,
+            lang: (fb && fb.lang) ? fb.lang : 'en-US',
+            pitch: prosody.pitch,
+            rate: prosody.rate,
+            isFallback: true
+          };
+        }
         return {
-          voice: regionalMatch,
-          lang: regionalMatch && regionalMatch.lang ? regionalMatch.lang : choice,
+          voice: null,
+          lang: String(choice).startsWith('voice:') ? (defChoices[seat] || 'sr-RS') : choice,
           pitch: prosody.pitch,
-          rate: prosody.rate
+          rate: prosody.rate,
+          isFallback: false
         };
       }
 
@@ -1068,14 +1180,27 @@
         if (!force && (!soundEnabled || !displayConfig.voiceEnabled)) return false;
         const resolved = resolvePlayerVoice(seat, opts.overrideChoice || null);
         if (!resolved) return false;
+        const finalText = adaptTextForVoiceLang(spokenLatinText, resolved.lang);
+        const sendUtterance = () => {
+          try {
+            if (typeof window.speechSynthesis.resume === 'function' && window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            }
+            const u = new window.SpeechSynthesisUtterance(finalText);
+            if (resolved.voice) u.voice = resolved.voice;
+            if (resolved.lang) u.lang = resolved.lang;
+            u.pitch = resolved.pitch;
+            u.rate = resolved.rate;
+            window.speechSynthesis.speak(u);
+          } catch (e) {}
+        };
         try {
-          if (opts.interrupt) window.speechSynthesis.cancel();
-          const u = new window.SpeechSynthesisUtterance(String(spokenLatinText));
-          if (resolved.voice) u.voice = resolved.voice;
-          u.lang = resolved.lang;
-          u.pitch = resolved.pitch;
-          u.rate = resolved.rate;
-          window.speechSynthesis.speak(u);
+          if (opts.interrupt && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+            window.speechSynthesis.cancel();
+            setTimeout(sendUtterance, 40);
+          } else {
+            sendUtterance();
+          }
           return true;
         } catch (e) {
           return false;
@@ -1092,8 +1217,10 @@
       }
 
       function populateVoiceSelects() {
-        refreshVoicesOnceIfNeeded();
+        syncAvailableVoices();
         const regional = getSouthSlavicVoices();
+        const regionalKeys = new Set(regional.map(v => v.voiceURI || v.name));
+        const otherVoices = availableVoices.filter(v => v && !regionalKeys.has(v.voiceURI || v.name)).slice(0, 25);
         const curChoices = Array.isArray(displayConfig.voicePlayers) ? displayConfig.voicePlayers : ['sr-RS', 'hr-HR', 'bs-BA'];
         for (let p = 0; p < 3; p++) {
           const sel = document.getElementById(`cfg-voice-${p}`);
@@ -1109,7 +1236,14 @@
           regional.forEach(v => {
             const opt = document.createElement('option');
             opt.value = `voice:${v.voiceURI || v.name}`;
-            opt.textContent = `${v.name} (${v.lang})`;
+            opt.textContent = `★ ${v.name} (${v.lang})`;
+            opt.dataset.noI18n = 'true';
+            sel.appendChild(opt);
+          });
+          otherVoices.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = `voice:${v.voiceURI || v.name}`;
+            opt.textContent = `• ${v.name} (${v.lang})`;
             opt.dataset.noI18n = 'true';
             sel.appendChild(opt);
           });
@@ -1121,22 +1255,16 @@
         if (statusEl) {
           if (!hasSpeechSupport()) {
             statusEl.textContent = 'Прегледач на овом уређају не подржава гласовну синтезу (Web Speech API).';
-          } else if (regional.length === 0) {
-            statusEl.textContent = 'Није пронађен локални sr/hr/bs глас — систем ће користити подразумевани глас уређаја (на Android/iPad можеш преузети глас у подешавањима система).';
-          } else {
+          } else if (regional.length > 0) {
             const langs = [...new Set(regional.map(v => v.lang))].join(', ');
             statusEl.textContent = `Пронађено гласова за наш језик: ${regional.length} (${langs}). Различита висина тона додатно одваја играче.`;
+          } else if (availableVoices.length > 0) {
+            const fb = pickBestFallbackVoice(availableVoices);
+            statusEl.textContent = `Није пронађен локални sr/hr/bs глас — тренутно се користи резервни глас прегледача (${fb ? fb.name : 'системски'}). За прави домаћи изговор отвори „❓ Упутство за гласове“ испод.`;
+          } else {
+            statusEl.textContent = 'Није пронађен локални sr/hr/bs глас — кликни „🔄 Освежи гласове“ или отвори „❓ Упутство за гласове“ испод.';
           }
         }
-      }
-
-      function refreshVoicesOnceIfNeeded() {
-        if (_voicesPolled || !hasSpeechSupport()) return;
-        _voicesPolled = true;
-        try {
-          const list = window.speechSynthesis.getVoices();
-          availableVoices = Array.isArray(list) ? list : [];
-        } catch (e) {}
       }
 
       const STORAGE_KEYS = {
@@ -4634,6 +4762,27 @@
           });
         }
       }
+      const refreshVoicesBtn = document.getElementById('btn-refresh-voices');
+      if (refreshVoicesBtn) {
+        refreshVoicesBtn.addEventListener('click', () => {
+          unlockSpeechOnGesture();
+          refreshVoices();
+          populateVoiceSelects();
+          applyLanguageToDOM();
+        });
+      }
+      const toggleVoiceHelpBtn = document.getElementById('btn-toggle-voice-help');
+      if (toggleVoiceHelpBtn) {
+        toggleVoiceHelpBtn.addEventListener('click', () => {
+          const box = document.getElementById('voice-help-box');
+          if (!box) return;
+          const hidden = box.classList.toggle('hidden');
+          if (typeof toggleVoiceHelpBtn.setAttribute === 'function') {
+            toggleVoiceHelpBtn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+          }
+          applyLanguageToDOM();
+        });
+      }
       document.getElementById('btn-close-settings').addEventListener('click', () => hideModal('modal-settings'));
       document.getElementById('btn-save-settings').addEventListener('click', () => {
         const nb = parseInt(document.getElementById('cfg-bula').value, 10) || 100;
@@ -4981,10 +5130,43 @@
         'Без гласа (искључено)': 'Muted (no voice)',
         '🔊 Тест': '🔊 Test',
         'Прегледач на овом уређају не подржава гласовну синтезу (Web Speech API).': 'This browser does not support speech synthesis (Web Speech API).',
-        'Није пронађен локални sr/hr/bs глас — систем ће користити подразумевани глас уређаја (на Android/iPad можеш преузети глас у подешавањима система).': 'No local sr/hr/bs voice found — the system default voice will be used (you can download a voice in Android/iPad system settings).'
+        'Није пронађен локални sr/hr/bs глас — кликни „🔄 Освежи гласове“ или отвори „❓ Упутство за гласове“ испод.': 'No local sr/hr/bs voice found — click "🔄 Refresh voices" or open "❓ Voice setup guide" below.',
+        '🔄 Освежи гласове': '🔄 Refresh voices',
+        '❓ Упутство за гласове (Windows / Android / iPad)': '❓ Voice setup guide (Windows / Android / iPad)',
+        '1. Windows 10/11 — најлакше без инсталације (Microsoft Edge):': '1. Windows 10/11 — easiest with zero install (Microsoft Edge):',
+        '2. Windows 10/11 — за Google Chrome (инсталација Windows гласа):': '2. Windows 10/11 — for Google Chrome (install Windows voice):',
+        '3. Android и iPad / iPhone:': '3. Android & iPad / iPhone:',
+        '🗣️ Гласовне најаве за слабовиде': '🗣️ Voice Announcements (Accessibility)',
+        // Kratki fragmenti iz uputstva za glasove — namerno SAMO kao tačni (trim) ključevi,
+        // da ne bi kao podstringovi pokvarili druge tekstove (npr. „Подешавања“ ili „кликни „Моје““ u savetima).
+        'Српски': 'Serbian',
+        'Хрватски': 'Croatian',
+        'Босански': 'Bosnian',
+        'Отвори': 'Open',
+        'Под': 'Under',
+        'кликни': 'click',
+        ', пронађи': ', find',
+        'и кликни': 'and click',
+        '(или кроз': '(or via',
+        'уз укључен': 'with',
+        'У': 'In',
+        'у': 'in',
+        'Подешавањима': 'Settings',
+        '(или дугметом': '(or the button',
+        ', а за': ', and for',
+        'инсталирај': 'install',
+        'и рестартуј Chrome.': 'and restart Chrome.'
       };
 
       const ENG_RULES_PARAS = [
+        ['Отвори ову исту страницу у', 'Open this same page in'],
+        ['прегледачу. Edge већ има уграђене природне гласове за сва 3 језика:', 'browser. Edge already includes natural voices for all 3 languages:'],
+        ['(Srećko/Gabrijela) и', '(Srećko/Gabrijela) and'],
+        ['Chrome на Windows-у нема уграђен српски/хрватски/босански облачни глас, већ чита гласове из Windows система. Да додаш домаћи глас:', 'Chrome on Windows has no built-in Serbian/Croatian/Bosnian cloud voice; it reads voices installed in Windows. To add one:'],
+        ['Сачекај 1–2 минута да се глас преузме, затим', 'Wait 1–2 minutes for the download, then'],
+        ['потпуно затвори све прозоре Chrome-а и поново га покрени', 'fully close all Chrome windows and reopen it'],
+        ['(преузми Српски / Хрватски / Босански).', '(download Serbian / Croatian / Bosnian).'],
+        ['можеш укључити изговор лицитације, адута и одговора за сваког играча. На Windows рачунару за најприродније српске, хрватске и босанске гласове препоручујемо', 'you can enable spoken announcements for bids, trump, and responses for each player. On Windows, for the most natural Serbian, Croatian, and Bosnian voices we recommend'],
         ['— следећа рука, наставак талона или потврда одбацивања •', '— next hand, continue talon, or confirm discard •'],
         ['— затварање прозора •', '— close modal •'],
         ['— поништи потез (само соло).', '— undo move (solo only).'],
@@ -5107,6 +5289,7 @@
           [/Зовем \(([^)]+)\)/g, 'Invite ($1)'],
           [/Играмо \(×2\)/g, 'Play on (×2)'],
           [/Пронађено гласова за наш језик:\s*(\d+)\s*\(([^)]+)\)\.\s*Различита висина тона додатно одваја играче\./g, 'South Slavic voices found: $1 ($2). Different pitch settings help distinguish players.'],
+          [/Није пронађен локални sr\/hr\/bs глас — тренутно се користи резервни глас прегледача \(([^)]+)\)\. За прави домаћи изговор отвори „❓ Упутство за гласове“ испод\./g, 'No local sr/hr/bs voice found — currently using browser fallback voice ($1). For native pronunciation open "❓ Voice setup guide" below.'],
           [/Истинита лицитација/g, 'Truthful bidding'],
           [/Одбацивање за/g, 'Discard for'],
           [/Објава игре: препорука је/g, 'Declare contract: recommended is'],
@@ -5117,7 +5300,7 @@
           [/Симулација:\s*/g, 'Simulation: '],
           [/Препорука потеза:\s*/g, 'Recommended play: '],
           [/Препорука:\s*/g, 'Recommendation: '],
-          [/имаш предност — кликни „Моје \((\d+)\)“\./g, 'you have priority — click "Hold ($1)".'],
+          [/имаш предност — кликни „(?:Моје|Hold) \((\d+)\)“\./g, 'you have priority — click "Hold ($1)".'],
           [/лицитирај (\d+)\. Правило: никад не прелази вредност боје коју стварно имаш\./g, 'bid $1. Rule: never bid above a suit you truly hold.'],
           [/По правилу истините лицитације потребне су бар 3 добре карте у боји \(мин\. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата\) — немој доводити саиграча у заблуду\./g, 'Truthful bidding requires at least 3 strong cards in the suit (min A-J-x or K-Q-x, or A-x-x-x-x with 5 cards) — do not mislead your partner.'],
           [/Имаш истиниту опцију \(([^)]+)\), али је лицитација већ прешла њену вредност \((\d+)\) — немој прелазити своју боју\./g, 'You have a truthful option ($1), but the auction has already exceeded its value ($2) — do not bid above your suit.'],
