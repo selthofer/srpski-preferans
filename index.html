@@ -170,6 +170,10 @@
       .area-history { min-height: 220px; max-height: 380px; }
     }
     @media (min-width: 900px) and (max-width: 1399px) {
+      :root {
+        --card-w: clamp(62px, 5.6vw, 86px);
+        --card-h: clamp(90px, 8vw, 124px);
+      }
       .workspace-grid {
         max-width: 1380px;
         grid-template-columns: minmax(0, 1fr) clamp(310px, 28vw, 380px);
@@ -210,8 +214,122 @@
       }
     }
     .history-disabled { display: none !important; }
-    @media (min-width: 900px) {
-      #btn-toggle-score { display: none !important; }
+    /* Full-screen table mode (Tabla OFF — ideal for tablets/iPad landscape & low vision) */
+    .workspace-grid.table-fullscreen .area-score,
+    .workspace-grid.table-fullscreen .area-history {
+      display: none !important;
+    }
+    @media (min-width: 640px) {
+      .workspace-grid.table-fullscreen {
+        max-width: 100% !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: minmax(0, 1fr) !important;
+        grid-template-areas: "table" !important;
+        --card-h: clamp(84px, min(12.4vw, 16.2dvh), 150px);
+        --card-w: calc(var(--card-h) * 0.70);
+        --card-rank: clamp(15px, min(1.75vw, 2.45dvh), 22px);
+        --card-suit-sm: clamp(13px, min(1.45vw, 2.1dvh), 18px);
+        --card-suit-lg: clamp(28px, min(3.3vw, 4.7dvh), 46px);
+        --card-back-h: clamp(34px, 4.6dvh, 46px);
+        --card-back-w: calc(var(--card-back-h) * 0.70);
+        --talon-back-h: clamp(68px, min(9.5vw, 12.5dvh), 116px);
+        --talon-back-w: calc(var(--talon-back-h) * 0.70);
+      }
+      .workspace-grid.table-fullscreen #human-hand {
+        overflow-x: visible !important;
+        min-height: calc(var(--card-h) + 8px) !important;
+      }
+      .workspace-grid.table-fullscreen #center-board {
+        min-height: 0 !important;
+      }
+      .workspace-grid.table-fullscreen #center-board > div {
+        min-height: 0 !important;
+      }
+      .workspace-grid.table-fullscreen #center-board .playing-card {
+        width: calc(var(--card-w) * 0.86);
+        height: calc(var(--card-h) * 0.86);
+      }
+      .workspace-grid.table-fullscreen .hand-fan {
+        gap: 3px;
+      }
+      .workspace-grid.table-fullscreen .hand-fan .playing-card {
+        margin-left: 0;
+      }
+      .workspace-grid.table-fullscreen .hand-fan.twelve-cards {
+        gap: 0;
+      }
+      .workspace-grid.table-fullscreen .hand-fan.twelve-cards .playing-card {
+        margin-left: clamp(-18px, -1.3vw, -10px);
+      }
+      .workspace-grid.table-fullscreen .hand-fan.twelve-cards .playing-card:first-child {
+        margin-left: 0;
+      }
+      .workspace-grid.table-fullscreen #status-strip {
+        font-size: 0.9rem;
+      }
+      .workspace-grid.table-fullscreen #bid-history-list {
+        font-size: 0.78rem;
+      }
+      .workspace-grid.table-fullscreen #seat-1 .bot-name,
+      .workspace-grid.table-fullscreen #seat-2 .bot-name {
+        font-size: 1rem;
+      }
+      .workspace-grid.table-fullscreen #bubble-1,
+      .workspace-grid.table-fullscreen #bubble-2 {
+        font-size: 0.85rem;
+      }
+    }
+    @media (min-width: 640px) and (min-height: 540px) {
+      #workspace-grid.table-fullscreen:not(.phase-done) {
+        min-height: 0 !important;
+        padding: 0.25rem 0.65rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) .area-table {
+        height: 100%;
+        min-height: 0;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) .area-table > .felt-table {
+        min-height: calc(100dvh - var(--header-h, 52px) - 0.5rem) !important;
+        padding: 0.45rem 0.8rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #seat-1,
+      .workspace-grid.table-fullscreen:not(.phase-done) #seat-2 {
+        padding: 0.45rem 0.75rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #seat-1 > div:last-child,
+      .workspace-grid.table-fullscreen:not(.phase-done) #seat-2 > div:last-child {
+        margin-top: 0.25rem !important;
+        min-height: 36px !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) .center-arena {
+        margin-top: 0.25rem !important;
+        margin-bottom: 0.25rem !important;
+        gap: 0.3rem !important;
+        min-height: 0 !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #bid-history-box {
+        padding: 0.25rem 0.65rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #bid-history-box > div:first-child {
+        margin-bottom: 0.15rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #action-panel {
+        padding: 0.45rem 0.75rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #action-prompt {
+        margin-bottom: 0.35rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #seat-0 {
+        padding: 0.45rem 0.8rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #seat-0 > div:first-child {
+        margin-bottom: 0.25rem !important;
+      }
+      .workspace-grid.table-fullscreen:not(.phase-done) #human-hand {
+        padding-top: 6px !important;
+        padding-bottom: 2px !important;
+        min-height: calc(var(--card-h) + 8px) !important;
+      }
     }
     .mini-card {
       display: inline-flex;
@@ -272,7 +390,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-1 sm:gap-2">
-      <button id="btn-toggle-score" type="button" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-[11px] sm:text-xs font-medium text-emerald-100 transition">
+      <button id="btn-toggle-score" type="button" aria-pressed="false" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
         Табла
       </button>
       <button id="btn-rules" type="button" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
@@ -306,20 +424,20 @@
       <div class="felt-table rounded-2xl sm:rounded-3xl flex-1 flex flex-col justify-between p-2.5 sm:p-4 xl:p-5 2xl:p-6 min-h-[500px] sm:min-h-[600px]">
 
         <!-- Top Row: Left = Јован (P2, plays immediately before Ти), Right = Милан (P1, plays right after Ти) -->
-        <div class="grid grid-cols-2 gap-2 sm:gap-4 items-start relative z-10">
+        <div class="grid grid-cols-2 gap-2 sm:gap-4 items-stretch relative z-10">
           <!-- Left Bot: P2 (Јован) -->
-          <div id="seat-2" class="bg-slate-950/60 backdrop-blur-sm border border-white/10 rounded-2xl p-2.5 sm:p-3 transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
+          <div id="seat-2" class="h-full flex flex-col justify-between bg-slate-950/60 backdrop-blur-sm border border-white/10 rounded-2xl p-2.5 sm:p-3 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0">
                 <div class="w-8 h-8 rounded-full bg-indigo-900/90 border border-indigo-400/40 flex items-center justify-center text-xs font-bold text-indigo-100 shrink-0">Ј</div>
                 <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs sm:text-sm font-semibold text-white truncate">Јован</span>
-                    <span id="dealer-badge-2" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-400 text-slate-950">Д</span>
-                    <span id="role-badge-2" class="hidden px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/30"></span>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="bot-name text-xs sm:text-sm font-bold text-white truncate">Јован</span>
+                    <span id="dealer-badge-2" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-400 text-slate-950 shrink-0">Д</span>
                   </div>
-                  <div class="text-[11px] text-slate-300 flex items-center gap-2">
-                    <span>Штихови: <strong id="tricks-2" class="text-white">0</strong></span>
+                  <div class="mt-0.5 text-[11px] sm:text-xs text-slate-300 flex flex-wrap items-center gap-1.5 min-h-[20px]">
+                    <span id="role-badge-2" class="hidden px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded border bg-emerald-500/25 text-emerald-200 border-emerald-400/30 whitespace-nowrap shrink-0"></span>
+                    <span class="whitespace-nowrap">Штихови: <strong id="tricks-2" class="text-white">0</strong></span>
                     <span id="refe-2" class="text-amber-300 font-semibold"></span>
                   </div>
                 </div>
@@ -329,25 +447,25 @@
                 <div id="bula-pill-2" class="text-xs sm:text-sm font-bold text-amber-300">100</div>
               </div>
             </div>
-            <div class="mt-2 flex items-center justify-between gap-2">
+            <div class="mt-2 flex items-center justify-between gap-2 min-h-[48px]">
               <div id="bot-cards-2" class="flex items-center -space-x-5 overflow-hidden py-0.5"></div>
-              <div id="bubble-2" class="hidden px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-semibold shrink-0"></div>
+              <div id="bubble-2" class="hidden px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/50 text-amber-100 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0"></div>
             </div>
           </div>
 
           <!-- Right Bot: P1 (Милан) -->
-          <div id="seat-1" class="bg-slate-950/60 backdrop-blur-sm border border-white/10 rounded-2xl p-2.5 sm:p-3 transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
+          <div id="seat-1" class="h-full flex flex-col justify-between bg-slate-950/60 backdrop-blur-sm border border-white/10 rounded-2xl p-2.5 sm:p-3 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0">
                 <div class="w-8 h-8 rounded-full bg-teal-900/90 border border-teal-400/40 flex items-center justify-center text-xs font-bold text-teal-100 shrink-0">М</div>
                 <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs sm:text-sm font-semibold text-white truncate">Милан</span>
-                    <span id="dealer-badge-1" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-400 text-slate-950">Д</span>
-                    <span id="role-badge-1" class="hidden px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/30"></span>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="bot-name text-xs sm:text-sm font-bold text-white truncate">Милан</span>
+                    <span id="dealer-badge-1" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-400 text-slate-950 shrink-0">Д</span>
                   </div>
-                  <div class="text-[11px] text-slate-300 flex items-center gap-2">
-                    <span>Штихови: <strong id="tricks-1" class="text-white">0</strong></span>
+                  <div class="mt-0.5 text-[11px] sm:text-xs text-slate-300 flex flex-wrap items-center gap-1.5 min-h-[20px]">
+                    <span id="role-badge-1" class="hidden px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded border bg-emerald-500/25 text-emerald-200 border-emerald-400/30 whitespace-nowrap shrink-0"></span>
+                    <span class="whitespace-nowrap">Штихови: <strong id="tricks-1" class="text-white">0</strong></span>
                     <span id="refe-1" class="text-amber-300 font-semibold"></span>
                   </div>
                 </div>
@@ -357,15 +475,15 @@
                 <div id="bula-pill-1" class="text-xs sm:text-sm font-bold text-amber-300">100</div>
               </div>
             </div>
-            <div class="mt-2 flex items-center justify-between gap-2">
+            <div class="mt-2 flex items-center justify-between gap-2 min-h-[48px]">
               <div id="bot-cards-1" class="flex items-center -space-x-5 overflow-hidden py-0.5"></div>
-              <div id="bubble-1" class="hidden px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-semibold shrink-0"></div>
+              <div id="bubble-1" class="hidden px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/50 text-amber-100 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0"></div>
             </div>
           </div>
         </div>
 
         <!-- Center Arena -->
-        <div class="my-3 flex flex-col items-center justify-center gap-2.5 relative z-10 flex-1">
+        <div class="center-arena my-3 flex flex-col items-center justify-center gap-2.5 relative z-10 flex-1">
           <!-- Status & Contract Strip -->
           <div id="status-strip" class="flex flex-wrap items-center justify-center gap-2 bg-slate-950/65 border border-white/10 rounded-full px-4 py-1.5 text-xs sm:text-sm">
             <span id="phase-label" class="font-semibold text-amber-300">Лицитација</span>
@@ -383,10 +501,10 @@
           <!-- Center Table Surface: Talon OR Current Trick -->
           <div id="center-board" class="min-h-[120px] sm:min-h-[150px] 2xl:min-h-[190px] w-full max-w-md xl:max-w-xl 2xl:max-w-2xl flex flex-col items-center justify-center"></div>
 
-          <!-- Bidding History Strip -->
-          <div id="bid-history-box" class="hidden w-full max-w-xl xl:max-w-2xl bg-slate-950/70 border border-slate-700/70 rounded-xl px-3 py-2 text-center">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Историја лицитације</div>
-            <div id="bid-history-list" class="flex flex-wrap items-center justify-center gap-1.5 text-[11px]"></div>
+          <!-- Bidding & Contract/Follow History Strip -->
+          <div id="bid-history-box" class="hidden w-full max-w-xl xl:max-w-2xl 2xl:max-w-3xl bg-slate-950/70 border border-slate-700/70 rounded-xl px-3 py-1.5 sm:py-2 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Историја лицитације и доласка</div>
+            <div id="bid-history-list" class="space-y-1 text-[11px] sm:text-xs"></div>
           </div>
 
           <!-- Beginner Mode Coach Box -->
@@ -423,34 +541,40 @@
 
         <!-- Bottom Row: Human Player (P0 — Ти) -->
         <div id="seat-0" class="bg-slate-950/75 border border-white/10 rounded-2xl p-2.5 sm:p-3.5 relative z-10 transition">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <div class="flex items-center gap-2 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 mb-2">
+            <!-- Part 1: Player identity, role, tricks & turn hint -->
+            <div class="order-1 flex items-center gap-2 min-w-0 flex-1">
               <div class="w-8 h-8 rounded-full bg-amber-500/90 text-slate-950 flex items-center justify-center text-xs font-extrabold shrink-0">ТИ</div>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-xs sm:text-sm font-bold text-white">Ти</span>
-                  <span id="dealer-badge-0" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-400 text-slate-950">Д</span>
-                  <span id="role-badge-0" class="hidden px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/30"></span>
-                  <span id="bubble-0" class="hidden px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-semibold"></span>
+                  <span id="dealer-badge-0" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-400 text-slate-950 shrink-0">Д</span>
+                  <span id="role-badge-0" class="hidden px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 whitespace-nowrap shrink-0"></span>
+                  <span id="bubble-0" class="hidden px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-semibold whitespace-nowrap shrink-0"></span>
                 </div>
-                <div class="text-[11px] text-slate-300 flex items-center gap-2.5">
-                  <span>Штихови: <strong id="tricks-0" class="text-white">0</strong></span>
+                <div class="text-[11px] sm:text-xs text-slate-300 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                  <span class="whitespace-nowrap">Штихови: <strong id="tricks-0" class="text-white">0</strong></span>
                   <span id="refe-0" class="text-amber-300 font-semibold"></span>
-                  <span id="turn-hint" class="text-emerald-300 font-medium"></span>
+                  <span id="turn-hint" class="text-emerald-300 font-semibold whitespace-nowrap"></span>
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <!-- Part 2: Bula (stays top-right on mobile, far-right on tablet/desktop) -->
+            <div class="order-2 sm:order-3 text-right shrink-0">
+              <div class="text-[10px] text-slate-400 uppercase">Твоја була</div>
+              <div id="bula-pill-0" class="text-sm sm:text-base font-extrabold text-amber-300">100</div>
+            </div>
+            <!-- Part 3: Action controls (own clean row on mobile so Undo never overlaps Turn Hint) -->
+            <div class="order-3 sm:order-2 w-full sm:w-auto flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2 pt-1.5 sm:pt-0 border-t border-white/10 sm:border-t-0 shrink-0">
               <button id="btn-undo-move" type="button" disabled title="Поништи последњи потез (само соло • Ctrl+Z)" class="px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/80 text-slate-400 border-slate-700 opacity-50 cursor-not-allowed">
                 ↩ Поништи
+              </button>
+              <button id="btn-voice-quick" type="button" class="px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/90 text-slate-300 border-slate-600 hover:border-emerald-400">
+                🗣️ Глас: ИСКЉ
               </button>
               <button id="btn-beginner-quick" type="button" class="px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/90 text-slate-300 border-slate-600 hover:border-indigo-400">
                 🎓 Почетник: ИСКЉ
               </button>
-              <div class="text-right">
-                <div class="text-[10px] text-slate-400 uppercase">Твоја була</div>
-                <div id="bula-pill-0" class="text-sm sm:text-base font-extrabold text-amber-300">100</div>
-              </div>
             </div>
           </div>
 
@@ -600,13 +724,38 @@
             </select>
           </div>
           <label class="flex items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2.5 cursor-pointer">
-            <span class="text-xs text-slate-200">Прикажи историју лицитације на столу</span>
+            <span class="text-xs text-slate-200">Прикажи историју лицитације и доласка на столу</span>
             <input id="cfg-bid-history" type="checkbox" checked class="w-4 h-4 accent-amber-500" />
           </label>
           <label class="flex items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2.5 cursor-pointer">
             <span class="text-xs text-slate-200">Укључи историју руку (површан преглед)</span>
             <input id="cfg-summary-history" type="checkbox" checked class="w-4 h-4 accent-amber-500" />
           </label>
+          <div class="bg-slate-950/70 border border-emerald-800/50 rounded-lg p-3 space-y-2.5">
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+              <span class="text-xs text-emerald-100 font-semibold">🗣️ Гласовне најаве (изговор лицитације, адута и одговора)</span>
+              <input id="cfg-voice-enabled" type="checkbox" class="w-4 h-4 accent-emerald-400" />
+            </label>
+            <div class="text-[11px] font-semibold text-slate-300">Гласови играча (за слабовиде):</div>
+            <div class="space-y-2">
+              <div class="flex items-center gap-2">
+                <label for="cfg-voice-0" class="w-24 shrink-0 text-[11px] text-slate-300">Ти (играч):</label>
+                <select id="cfg-voice-0" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-xs"></select>
+                <button id="btn-test-voice-0" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-[11px] font-bold text-emerald-100 shrink-0 transition">🔊 Тест</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="cfg-voice-1" class="w-24 shrink-0 text-[11px] text-slate-300">Милан (десно):</label>
+                <select id="cfg-voice-1" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-xs"></select>
+                <button id="btn-test-voice-1" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-[11px] font-bold text-emerald-100 shrink-0 transition">🔊 Тест</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="cfg-voice-2" class="w-24 shrink-0 text-[11px] text-slate-300">Јован (лево):</label>
+                <select id="cfg-voice-2" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-xs"></select>
+                <button id="btn-test-voice-2" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-[11px] font-bold text-emerald-100 shrink-0 transition">🔊 Тест</button>
+              </div>
+            </div>
+            <p id="voice-device-status" class="text-[11px] text-slate-400 leading-snug"></p>
+          </div>
         </div>
 
         <div class="pt-2 border-t border-indigo-900/70 space-y-2.5">
@@ -807,7 +956,10 @@
       const displayConfig = {
         showBidHistory: true,
         talonDelayMode: 'manual',
-        summaryHistoryEnabled: true
+        summaryHistoryEnabled: true,
+        showScoreboard: typeof window !== 'undefined' ? window.innerWidth >= 900 : true,
+        voiceEnabled: false,
+        voicePlayers: ['sr-RS', 'hr-HR', 'bs-BA'] // 0: Ти (Српски), 1: Милан (Хрватски), 2: Јован (Босански)
       };
       // Искључиво за соло/вежбу (мултиплејер собе аутоматски искључују ова подешавања)
       const soloAssistConfig = {
@@ -815,6 +967,177 @@
         detailedHistory: false,
         botDifficulty: 'standard' // 'easy' | 'standard' | 'hard'
       };
+
+      // Accessible Voice Announcements (Web Speech API / TTS)
+      const VOICE_PRESETS = [
+        { value: 'sr-RS', label: 'Српски (sr-RS)' },
+        { value: 'hr-HR', label: 'Хрватски (hr-HR)' },
+        { value: 'bs-BA', label: 'Босански (bs-BA)' },
+        { value: 'off', label: 'Без гласа (искључено)' }
+      ];
+      const SEAT_PROSODY = [
+        { pitch: 1.0, rate: 1.0 },   // Ти
+        { pitch: 0.86, rate: 0.96 }, // Милан
+        { pitch: 1.13, rate: 1.03 }  // Јован
+      ];
+      const SPOKEN_NUM_WORDS = { 2: 'Dva', 3: 'Tri', 4: 'Četiri', 5: 'Pet', 6: 'Šest', 7: 'Sedam' };
+      const SPOKEN_SUIT_WORDS = { PIK: 'Pik', KARO: 'Karo', HERC: 'Herc', TREF: 'Tref', BETL: 'Betl', SANS: 'Sans' };
+      let availableVoices = [];
+      let speechUnlocked = false;
+      let _voicesPolled = false;
+
+      function hasSpeechSupport() {
+        return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+      }
+
+      function refreshVoices() {
+        if (!hasSpeechSupport()) return;
+        try {
+          const list = window.speechSynthesis.getVoices();
+          availableVoices = Array.isArray(list) ? list : [];
+        } catch (e) {
+          availableVoices = [];
+        }
+        const modal = document.getElementById('modal-settings');
+        if (modal && !modal.classList.contains('hidden')) {
+          populateVoiceSelects();
+        }
+      }
+
+      if (hasSpeechSupport()) {
+        refreshVoices();
+        try {
+          if (typeof window.speechSynthesis.addEventListener === 'function') {
+            window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+          } else {
+            window.speechSynthesis.onvoiceschanged = refreshVoices;
+          }
+        } catch (e) {}
+      }
+
+      function unlockSpeechOnGesture() {
+        if (speechUnlocked || !hasSpeechSupport()) return;
+        speechUnlocked = true;
+        try {
+          refreshVoices();
+          if (typeof window.speechSynthesis.resume === 'function') window.speechSynthesis.resume();
+        } catch (e) {}
+      }
+
+      function getSouthSlavicVoices() {
+        return availableVoices.filter(v => {
+          const l = String((v && v.lang) || '').toLowerCase();
+          return l.startsWith('sr') || l.startsWith('hr') || l.startsWith('bs') || l.startsWith('sh');
+        });
+      }
+
+      function resolvePlayerVoice(seat, overrideChoice = null) {
+        const defChoices = ['sr-RS', 'hr-HR', 'bs-BA'];
+        const choice = overrideChoice || (displayConfig.voicePlayers && displayConfig.voicePlayers[seat]) || defChoices[seat] || 'sr-RS';
+        if (choice === 'off') return null;
+        const prosody = SEAT_PROSODY[seat] || { pitch: 1.0, rate: 1.0 };
+        if (String(choice).startsWith('voice:')) {
+          const targetId = String(choice).slice(6);
+          const exact = availableVoices.find(v => v.voiceURI === targetId || v.name === targetId);
+          return {
+            voice: exact || null,
+            lang: (exact && exact.lang) ? exact.lang : (defChoices[seat] || 'sr-RS'),
+            pitch: prosody.pitch,
+            rate: prosody.rate
+          };
+        }
+        const prefix = String(choice).slice(0, 2).toLowerCase();
+        const directMatch = availableVoices.find(v => String((v && v.lang) || '').toLowerCase().startsWith(prefix));
+        const regionalMatch = directMatch || getSouthSlavicVoices()[0] || null;
+        return {
+          voice: regionalMatch,
+          lang: regionalMatch && regionalMatch.lang ? regionalMatch.lang : choice,
+          pitch: prosody.pitch,
+          rate: prosody.rate
+        };
+      }
+
+      function cancelVoiceQueue() {
+        if (!hasSpeechSupport()) return;
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+
+      function speakPlayerAction(seat, spokenLatinText, opts = {}) {
+        if (!spokenLatinText || !hasSpeechSupport()) return false;
+        const force = Boolean(opts.force);
+        if (!force && (!soundEnabled || !displayConfig.voiceEnabled)) return false;
+        const resolved = resolvePlayerVoice(seat, opts.overrideChoice || null);
+        if (!resolved) return false;
+        try {
+          if (opts.interrupt) window.speechSynthesis.cancel();
+          const u = new window.SpeechSynthesisUtterance(String(spokenLatinText));
+          if (resolved.voice) u.voice = resolved.voice;
+          u.lang = resolved.lang;
+          u.pitch = resolved.pitch;
+          u.rate = resolved.rate;
+          window.speechSynthesis.speak(u);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function speakVoiceSample(seat, overrideChoice) {
+        const samples = [
+          'Dva, pratim, igram tref',
+          'Tri, zovem, kontra',
+          'Moje četiri, igram herc'
+        ];
+        return speakPlayerAction(seat, samples[seat] || samples[0], { force: true, interrupt: true, overrideChoice });
+      }
+
+      function populateVoiceSelects() {
+        refreshVoicesOnceIfNeeded();
+        const regional = getSouthSlavicVoices();
+        const curChoices = Array.isArray(displayConfig.voicePlayers) ? displayConfig.voicePlayers : ['sr-RS', 'hr-HR', 'bs-BA'];
+        for (let p = 0; p < 3; p++) {
+          const sel = document.getElementById(`cfg-voice-${p}`);
+          if (!sel) continue;
+          const wanted = sel.dataset.pendingValue || curChoices[p] || ['sr-RS', 'hr-HR', 'bs-BA'][p];
+          sel.innerHTML = '';
+          VOICE_PRESETS.forEach(pr => {
+            const opt = document.createElement('option');
+            opt.value = pr.value;
+            opt.textContent = pr.label;
+            sel.appendChild(opt);
+          });
+          regional.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = `voice:${v.voiceURI || v.name}`;
+            opt.textContent = `${v.name} (${v.lang})`;
+            opt.dataset.noI18n = 'true';
+            sel.appendChild(opt);
+          });
+          const hasWanted = Array.from(sel.options).some(o => o.value === wanted);
+          sel.value = hasWanted ? wanted : ['sr-RS', 'hr-HR', 'bs-BA'][p];
+          delete sel.dataset.pendingValue;
+        }
+        const statusEl = document.getElementById('voice-device-status');
+        if (statusEl) {
+          if (!hasSpeechSupport()) {
+            statusEl.textContent = 'Прегледач на овом уређају не подржава гласовну синтезу (Web Speech API).';
+          } else if (regional.length === 0) {
+            statusEl.textContent = 'Није пронађен локални sr/hr/bs глас — систем ће користити подразумевани глас уређаја (на Android/iPad можеш преузети глас у подешавањима система).';
+          } else {
+            const langs = [...new Set(regional.map(v => v.lang))].join(', ');
+            statusEl.textContent = `Пронађено гласова за наш језик: ${regional.length} (${langs}). Различита висина тона додатно одваја играче.`;
+          }
+        }
+      }
+
+      function refreshVoicesOnceIfNeeded() {
+        if (_voicesPolled || !hasSpeechSupport()) return;
+        _voicesPolled = true;
+        try {
+          const list = window.speechSynthesis.getVoices();
+          availableVoices = Array.isArray(list) ? list : [];
+        } catch (e) {}
+      }
 
       const STORAGE_KEYS = {
         room: 'srpski_preferans_room_cfg',
@@ -1056,6 +1379,8 @@
         } catch (e) {}
       }
 
+      let hasExplicitScoreboardPref = false;
+
       function loadPreferences() {
         try {
           const rRaw = localStorage.getItem(STORAGE_KEYS.room);
@@ -1070,6 +1395,14 @@
             if (typeof d.showBidHistory === 'boolean') displayConfig.showBidHistory = d.showBidHistory;
             if (typeof d.summaryHistoryEnabled === 'boolean') displayConfig.summaryHistoryEnabled = d.summaryHistoryEnabled;
             if (['manual', '2000', '4000', '6000'].includes(String(d.talonDelayMode))) displayConfig.talonDelayMode = String(d.talonDelayMode);
+            if (typeof d.showScoreboard === 'boolean') {
+              displayConfig.showScoreboard = d.showScoreboard;
+              hasExplicitScoreboardPref = true;
+            }
+            if (typeof d.voiceEnabled === 'boolean') displayConfig.voiceEnabled = d.voiceEnabled;
+            if (Array.isArray(d.voicePlayers) && d.voicePlayers.length === 3 && d.voicePlayers.every(x => typeof x === 'string')) {
+              displayConfig.voicePlayers = [...d.voicePlayers];
+            }
           }
           const sRaw = localStorage.getItem(STORAGE_KEYS.solo);
           if (sRaw) {
@@ -1098,6 +1431,7 @@
       let lastHandOdlazak = null; // state for "odlazak u bulu" (odeljak 11)
       let lastSummary = null; // persisted summary card for reload recovery when hand.phase === 'DONE'
       let undoStack = [];
+      let prijavaMenuOpen = false;
 
       function clearUndoStack() {
         undoStack = [];
@@ -1136,9 +1470,12 @@
       function performSoloUndo() {
         if (IS_MULTIPLAYER || !hand || hand.phase === 'DONE' || undoStack.length === 0) return false;
         clearBotTimer();
+        cancelVoiceQueue();
+        prijavaMenuOpen = false;
         const snap = undoStack.pop();
         hand = snap.hand;
         hand.playedCardIds = new Set(Array.isArray(hand.playedCardIds) ? hand.playedCardIds : []);
+        if (!Array.isArray(hand.callHistory)) hand.callHistory = [];
         hand.trickResolving = false;
         selectedDiscardIds = new Set(Array.isArray(snap.selectedDiscardIds) ? snap.selectedDiscardIds : []);
         coachCache = { key: '', value: null };
@@ -1164,8 +1501,10 @@
 
       function initMatch() {
         clearBotTimer();
+        cancelVoiceQueue();
         clearUndoStack();
         clearActiveMatchState();
+        prijavaMenuOpen = false;
         lastHandOdlazak = null;
         lastSummary = null;
         match = {
@@ -1191,7 +1530,9 @@
 
       function startNewHand() {
         clearBotTimer();
+        cancelVoiceQueue();
         clearUndoStack();
+        prijavaMenuOpen = false;
         selectedDiscardIds.clear();
         lastSummary = null;
         match.handNumber += 1;
@@ -1221,6 +1562,7 @@
           currentBid: 0,
           highestBidder: null,
           bidHistory: [],
+          callHistory: [],
           // Prijavljene igre (odeljak 6)
           prijavaMode: false,
           prijavaLevel: 0, // 0=none, 1=igra, 2=betl, 3=sans
@@ -1323,7 +1665,10 @@
       // =========================================================================
       function handleBidAction(player, action, value = null) {
         if (hand.phase !== 'BIDDING' || hand.turn !== player) return;
-        if (player === 0) captureUndoSnapshot();
+        if (player === 0) {
+          captureUndoSnapshot();
+          prijavaMenuOpen = false;
+        }
         sfx.bid();
 
         if (!hand.prijavaMode) {
@@ -1332,17 +1677,20 @@
             hand.passedBid[player] = true;
             hand.bubbles[player] = 'Даље';
             hand.bidHistory.push({ player, text: 'Даље', type: 'pass' });
+            speakPlayerAction(player, 'Dalje');
           } else if (action === 'BID') {
             hand.hasSpokenRegular[player] = true;
             hand.currentBid = value;
             hand.highestBidder = player;
             hand.bubbles[player] = String(value);
             hand.bidHistory.push({ player, text: String(value), type: 'bid', val: value });
+            speakPlayerAction(player, SPOKEN_NUM_WORDS[value] || String(value));
           } else if (action === 'HOLD') {
             hand.hasSpokenRegular[player] = true;
             hand.highestBidder = player;
             hand.bubbles[player] = `Моје (${hand.currentBid})`;
             hand.bidHistory.push({ player, text: `Моје (${hand.currentBid})`, type: 'hold', val: hand.currentBid });
+            speakPlayerAction(player, `Moje, ${SPOKEN_NUM_WORDS[hand.currentBid] || hand.currentBid}`);
           } else if (action === 'IGRA' || action === 'PRIJAVA_BETL' || action === 'PRIJAVA_SANS') {
             hand.prijavaMode = true;
             hand.isHandGame = true;
@@ -1352,18 +1700,21 @@
               hand.prijavaIgraPlayers = [player];
               hand.bubbles[player] = 'Игра';
               hand.bidHistory.push({ player, text: 'Игра', type: 'hand' });
+              speakPlayerAction(player, 'Igra');
             } else if (action === 'PRIJAVA_BETL') {
               hand.prijavaLevel = 2;
               hand.prijavaLeader = player;
               hand.prijavaIgraPlayers = [];
               hand.bubbles[player] = 'Бетл (из руке)';
               hand.bidHistory.push({ player, text: 'Бетл', type: 'hand' });
+              speakPlayerAction(player, 'Betl iz ruke');
             } else {
               hand.prijavaLevel = 3;
               hand.prijavaLeader = player;
               hand.prijavaIgraPlayers = [];
               hand.bubbles[player] = 'Санс (из руке)';
               hand.bidHistory.push({ player, text: 'Санс', type: 'hand' });
+              speakPlayerAction(player, 'Sans iz ruke');
             }
             // Any player who already bid regularly drops out
             for (let i = 0; i < 3; i++) {
@@ -1377,22 +1728,26 @@
             hand.passedBid[player] = true;
             hand.bubbles[player] = 'Даље';
             hand.bidHistory.push({ player, text: 'Даље', type: 'pass' });
+            speakPlayerAction(player, 'Dalje');
           } else if (action === 'IGRA' && hand.prijavaLevel === 1) {
             hand.prijavaIgraPlayers.push(player);
             hand.bubbles[player] = 'Игра';
             hand.bidHistory.push({ player, text: 'Игра', type: 'hand' });
+            speakPlayerAction(player, 'Igra');
           } else if (action === 'PRIJAVA_BETL' && hand.prijavaLevel < 2) {
             hand.prijavaLevel = 2;
             hand.prijavaLeader = player;
             hand.prijavaIgraPlayers = [];
             hand.bubbles[player] = 'Бетл (из руке)';
             hand.bidHistory.push({ player, text: 'Бетл', type: 'hand' });
+            speakPlayerAction(player, 'Betl');
           } else if (action === 'PRIJAVA_SANS' && hand.prijavaLevel < 3) {
             hand.prijavaLevel = 3;
             hand.prijavaLeader = player;
             hand.prijavaIgraPlayers = [];
             hand.bubbles[player] = 'Санс (из руке)';
             hand.bidHistory.push({ player, text: 'Санс', type: 'hand' });
+            speakPlayerAction(player, 'Sans');
           }
         }
 
@@ -1471,11 +1826,13 @@
         if (suitOrWeak === 'WEAK') {
           hand.bubbles[player] = 'Слабија';
           hand.bidHistory.push({ player, text: 'Слабија', type: 'pass' });
+          speakPlayerAction(player, 'Slabija');
         } else {
           hand.prijavaBestSuit = suitOrWeak;
           hand.prijavaSuitWinner = player;
           hand.bubbles[player] = SUIT_META[suitOrWeak].name;
           hand.bidHistory.push({ player, text: SUIT_META[suitOrWeak].name, type: 'hand' });
+          speakPlayerAction(player, SPOKEN_SUIT_WORDS[suitOrWeak] || SUIT_META[suitOrWeak].name);
         }
         hand.prijavaSuitIndex += 1;
         if (hand.prijavaSuitIndex < hand.prijavaIgraPlayers.length) {
@@ -1573,6 +1930,13 @@
 
         hand.bubbles = ['', '', ''];
         hand.bubbles[hand.declarer] = `Играм: ${g.name}${hand.isHandGame ? ' (игра)' : ''}`;
+        if (!Array.isArray(hand.callHistory)) hand.callHistory = [];
+        hand.callHistory.push({
+          player: hand.declarer,
+          text: `Контракт: ${g.name}${hand.isHandGame ? ' (игра)' : ''}`,
+          type: 'contract'
+        });
+        speakPlayerAction(hand.declarer, `Igram ${SPOKEN_SUIT_WORDS[gameId] || g.name}`);
         sfx.bid();
 
         hand.following = [false, false, false];
@@ -1609,6 +1973,7 @@
       function handleFollowStatement(player, action) {
         if (hand.phase !== 'FOLLOW_STATEMENTS' || hand.turn !== player) return;
         if (player === 0) captureUndoSnapshot();
+        if (!Array.isArray(hand.callHistory)) hand.callHistory = [];
         sfx.bid();
         const isFirstDef = hand.callIndex === 0;
         const firstDef = hand.callOrder[0];
@@ -1618,14 +1983,21 @@
           hand.following[player] = true;
           hand.callDecisions[player] = 'FOLLOW';
           hand.bubbles[player] = 'Пратим';
+          hand.callHistory.push({ player, text: 'Пратим', type: 'follow' });
+          speakPlayerAction(player, 'Pratim');
         } else if (action === 'PASS') {
           hand.following[player] = false;
           hand.callDecisions[player] = 'PASS';
           hand.bubbles[player] = 'Не пратим';
+          hand.callHistory.push({ player, text: 'Не пратим', type: 'pass' });
+          speakPlayerAction(player, 'Ne pratim');
         } else if ((action === 'SAM' || action === 'MOZE') && firstPassed) {
           hand.following[player] = true;
           hand.callDecisions[player] = 'FOLLOW';
-          hand.bubbles[player] = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon) ? 'Сам' : 'Може';
+          const lbl = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon) ? 'Сам' : 'Може';
+          hand.bubbles[player] = lbl;
+          hand.callHistory.push({ player, text: lbl, type: 'follow' });
+          speakPlayerAction(player, lbl === 'Сам' ? 'Sam' : 'Može');
           if (hand.isUnrefedPikTalon) {
             handleUnrefedPikNoKontra();
             return;
@@ -1640,6 +2012,8 @@
           hand.inviter = player;
           hand.bubbles[player] = 'Зовем!';
           hand.bubbles[firstDef] = 'Позван';
+          hand.callHistory.push({ player, text: `Зовем (${PLAYERS[firstDef]})`, type: 'invite' });
+          speakPlayerAction(player, 'Zovem');
           startPlayingPhase();
           return;
         } else if (action === 'KONTRA' && firstPassed && Rules.canGiveKontra(hand.gameType, hand.isHandGame)) {
@@ -1697,6 +2071,7 @@
       function handleKontraRoundAction(player, action) {
         if (hand.phase !== 'KONTRA_ROUND' || hand.turn !== player) return;
         if (player === 0) captureUndoSnapshot();
+        if (!Array.isArray(hand.callHistory)) hand.callHistory = [];
         sfx.bid();
         const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
         const followersCount = hand.callOrder.filter(p => hand.following[p]).length;
@@ -1713,11 +2088,16 @@
           hand.inviter = player;
           hand.bubbles[player] = 'Зовем!';
           hand.bubbles[other] = 'Позван';
+          hand.callHistory.push({ player, text: `Зовем (${PLAYERS[other]})`, type: 'invite' });
+          speakPlayerAction(player, 'Zovem');
           startPlayingPhase();
           return;
         }
         // 'MOZE' or 'SAM'
-        hand.bubbles[player] = loneFollower ? 'Сам' : 'Може';
+        const lbl = loneFollower ? 'Сам' : 'Може';
+        hand.bubbles[player] = lbl;
+        hand.callHistory.push({ player, text: lbl, type: 'follow' });
+        speakPlayerAction(player, lbl === 'Сам' ? 'Sam' : 'Može');
         hand.kontraIndex += 1;
         if (hand.kontraIndex < hand.kontraOrder.length) {
           hand.turn = hand.kontraOrder[hand.kontraIndex];
@@ -1733,6 +2113,7 @@
       }
 
       function triggerKontra(player) {
+        if (!Array.isArray(hand.callHistory)) hand.callHistory = [];
         hand.following[player] = true;
         hand.callDecisions[player] = 'FOLLOW';
         hand.kontraFactor = 2;
@@ -1742,6 +2123,8 @@
         hand.following[other] = true;
         if (hand.callDecisions[other] !== 'FOLLOW') hand.callDecisions[other] = 'INVITED';
         hand.bubbles[player] = 'КОНТРА!';
+        hand.callHistory.push({ player, text: 'Контра!', type: 'kontra' });
+        speakPlayerAction(player, 'Kontra!');
         hand.phase = 'REKONTRA_DECISION';
         hand.turn = hand.declarer;
         renderAll();
@@ -1751,12 +2134,17 @@
       function handleRekontraDecision(player, doRekontra) {
         if (hand.phase !== 'REKONTRA_DECISION' || hand.turn !== player) return;
         if (player === 0) captureUndoSnapshot();
+        if (!Array.isArray(hand.callHistory)) hand.callHistory = [];
         sfx.bid();
         if (doRekontra) {
           hand.kontraFactor = 4;
           hand.bubbles[player] = 'РЕКОНТРА!';
+          hand.callHistory.push({ player, text: 'Реконтра!', type: 'rekontra' });
+          speakPlayerAction(player, 'Rekontra!');
         } else {
           hand.bubbles[player] = 'Нема реконтре';
+          hand.callHistory.push({ player, text: 'Играмо (×2)', type: 'follow' });
+          speakPlayerAction(player, 'Igramo');
         }
         startPlayingPhase();
       }
@@ -1767,7 +2155,7 @@
         if (res.written) {
           hand.phase = 'DONE';
           clearUndoStack();
-          match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: true, refeReason: 'Пик без контре', bidHistory: hand.bidHistory.map(b => ({ ...b })), talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [], isHandGame: hand.isHandGame });
+          match.history.unshift({ handNumber: match.handNumber, allPass: true, refeWritten: true, refeReason: 'Пик без контре', bidHistory: hand.bidHistory.map(b => ({ ...b })), callHistory: (hand.callHistory || []).map(c => ({ ...c })), talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [], isHandGame: hand.isHandGame });
           showSummaryModal(
             'Пик са талоном без контре',
             'РЕФЕ',
@@ -1856,7 +2244,7 @@
         const wasLead = hand.currentTrick.length === 0;
         const leadSuitBefore = wasLead ? card.suit : hand.currentTrick[0].card.suit;
         hand.currentTrick.push({ player, card });
-        hand.bubbles = ['', '', ''];
+        hand.bubbles[player] = '';
 
         // Track known void suits (used by both Hard bots and Beginner Coach)
         if (!hand.voidSuits) hand.voidSuits = Rules.createEmptyVoidSuits();
@@ -1907,6 +2295,7 @@
         hand.tricksWon[winner] += 1;
         hand.trickResolving = false;
         hand.currentTrick = [];
+        hand.bubbles = ['', '', ''];
         sfx.trick();
 
         // iPREF od. 9: Rani kraj!
@@ -1934,6 +2323,7 @@
         hand.phase = 'OFFER_RESPONSE';
         hand.turn = respondents[0];
         hand.bubbles[0] = type === 'ALL' ? 'Носим све!' : type === 'NO_FALL' ? 'Немам пад!' : `Нудим ${targetTricks} шт.`;
+        speakPlayerAction(0, type === 'ALL' ? 'Nosim sve' : type === 'NO_FALL' ? 'Nemam pad' : `Nudim ${SPOKEN_NUM_WORDS[targetTricks] || targetTricks} štiha`);
         renderAll();
         scheduleBotIfNeeded();
       }
@@ -1944,6 +2334,7 @@
         sfx.bid();
         if (!accept) {
           hand.bubbles[player] = 'Одбијам понуду';
+          speakPlayerAction(player, 'Odbijam');
           hand.offer = null;
           hand.phase = 'PLAYING';
           hand.turn = hand.trickLeader;
@@ -1958,6 +2349,7 @@
           return;
         }
         hand.bubbles[player] = 'Прихватам';
+        speakPlayerAction(player, 'Prihvatam');
         hand.offer.respIndex += 1;
         if (hand.offer.respIndex < hand.offer.respondents.length) {
           hand.turn = hand.offer.respondents[hand.offer.respIndex];
@@ -2006,6 +2398,7 @@
           tricksWon: [0, 0, 0],
           declPassed: true,
           bidHistory: hand.bidHistory.map(b => ({ ...b })),
+          callHistory: (hand.callHistory || []).map(c => ({ ...c })),
           talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [],
           isHandGame: hand.isHandGame,
           trickLog: []
@@ -2085,6 +2478,7 @@
           tricksWon: [...hand.tricksWon],
           declPassed,
           bidHistory: hand.bidHistory.map(b => ({ ...b })),
+          callHistory: (hand.callHistory || []).map(c => ({ ...c })),
           talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [],
           isHandGame: hand.isHandGame,
           trickLog: hand.trickLog.map(t => ({ ...t }))
@@ -2279,7 +2673,8 @@
         const p = hand.turn;
         if (p === 0) return;
 
-        const delay = (hand.phase === 'BIDDING' || hand.phase === 'IGRA_SUIT') ? 900 : 650;
+        const voicePacing = displayConfig.voiceEnabled && soundEnabled && hand.phase !== 'PLAYING';
+        const delay = voicePacing ? 1150 : ((hand.phase === 'BIDDING' || hand.phase === 'IGRA_SUIT') ? 900 : 650);
         botTimer = setTimeout(() => {
           if (!hand || hand.turn !== p) return;
           if (hand.phase === 'BIDDING') botBid(p);
@@ -3455,17 +3850,24 @@
           document.getElementById(`refe-${p}`).textContent = match.refeOpen[p] > 0 ? 'Р'.repeat(match.refeOpen[p]) : '';
 
           const roleEl = document.getElementById(`role-badge-${p}`);
+          const baseRoleCls = 'px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded border whitespace-nowrap shrink-0';
           if (hand.declarer === p) {
             roleEl.textContent = 'Одигравач';
-            roleEl.classList.remove('hidden');
-          } else if (hand.phase === 'PLAYING' && !hand.following[p]) {
+            roleEl.className = `${baseRoleCls} bg-amber-500/20 text-amber-200 border-amber-400/40`;
+          } else if ((hand.phase === 'PLAYING' || hand.phase === 'OFFER_RESPONSE') && !hand.following[p]) {
             roleEl.textContent = 'Паузира';
-            roleEl.classList.remove('hidden');
+            roleEl.className = `${baseRoleCls} bg-slate-800 text-slate-300 border-slate-600/60`;
+          } else if (hand.kontraGiver === p && hand.kontraFactor > 1) {
+            roleEl.textContent = 'Контра';
+            roleEl.className = `${baseRoleCls} bg-rose-500/25 text-rose-200 border-rose-400/45`;
           } else if (hand.callDecisions[p] === 'INVITED') {
             roleEl.textContent = 'Позван';
-            roleEl.classList.remove('hidden');
+            roleEl.className = `${baseRoleCls} bg-sky-500/20 text-sky-200 border-sky-400/40`;
+          } else if ((hand.phase === 'PLAYING' || hand.phase === 'OFFER_RESPONSE') && hand.following[p]) {
+            roleEl.textContent = 'Прати';
+            roleEl.className = `${baseRoleCls} bg-emerald-500/25 text-emerald-200 border-emerald-400/35`;
           } else {
-            roleEl.classList.add('hidden');
+            roleEl.className = `${baseRoleCls} hidden`;
           }
 
           const bubEl = document.getElementById(`bubble-${p}`);
@@ -3559,37 +3961,65 @@
           openEl.classList.add('hidden');
         }
 
+        // Quick Voice Toggle
+        const vBtn = document.getElementById('btn-voice-quick');
+        if (vBtn) {
+          if (displayConfig.voiceEnabled) {
+            vBtn.textContent = '🗣️ Глас: УКЉ';
+            vBtn.className = 'px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-emerald-700 text-white border-emerald-400 shadow';
+          } else {
+            vBtn.textContent = '🗣️ Глас: ИСКЉ';
+            vBtn.className = 'px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/90 text-slate-300 border-slate-600 hover:border-emerald-400';
+          }
+        }
+
         // Beginner Quick Toggle
         const qBtn = document.getElementById('btn-beginner-quick');
         if (soloAssistConfig.beginnerMode) {
           qBtn.textContent = '🎓 Почетник: УКЉ';
-          qBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-indigo-600 text-white border-indigo-400 shadow';
+          qBtn.className = 'px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-indigo-600 text-white border-indigo-400 shadow';
         } else {
           qBtn.textContent = '🎓 Почетник: ИСКЉ';
-          qBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/90 text-slate-300 border-slate-600 hover:border-indigo-400';
+          qBtn.className = 'px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-bold border transition bg-slate-800/90 text-slate-300 border-slate-600 hover:border-indigo-400';
         }
 
-        // Bid History Strip
+        // Bid & Contract/Follow History Strip (remains visible during PLAYING / OFFER_RESPONSE)
         const bidBox = document.getElementById('bid-history-box');
         const bidList = document.getElementById('bid-history-list');
-        const showBidPhases = ['BIDDING', 'IGRA_SUIT', 'TALON_REVEAL', 'DISCARD', 'DECLARE', 'FOLLOW_STATEMENTS', 'KONTRA_ROUND', 'REKONTRA_DECISION'];
-        if (displayConfig.showBidHistory && hand.bidHistory.length > 0 && showBidPhases.includes(hand.phase)) {
-          let bidHtml = hand.bidHistory.map((b, idx) => {
-            const cls = b.type === 'pass'
-              ? 'bg-slate-800/90 text-slate-400 border-slate-700'
-              : b.type === 'hold'
-                ? 'bg-emerald-900/60 text-emerald-200 border-emerald-500/40'
-                : 'bg-amber-500/15 text-amber-200 border-amber-400/40';
-            return `${idx > 0 ? '<span class="text-slate-600">→</span>' : ''}<span class="px-2 py-0.5 rounded-full border ${cls}"><strong>${PLAYERS[b.player]}:</strong> ${b.text}</span>`;
-          }).join('');
-          if (hand.talonRevealed && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0) {
-            const talonBadges = hand.originalTalon.map(c => {
-              const m = SUIT_META[c.suit];
-              return `<span class="mini-card ${m.color}">${c.rank}${m.symbol}</span>`;
-            }).join(' ');
-            bidHtml += `<span class="text-slate-600">→</span><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-200 border-amber-400/40"><strong>Талон:</strong> ${talonBadges}</span>`;
+        const hasBids = Array.isArray(hand.bidHistory) && hand.bidHistory.length > 0;
+        const hasCalls = Array.isArray(hand.callHistory) && hand.callHistory.length > 0;
+        if (displayConfig.showBidHistory && hand.phase !== 'DONE' && (hasBids || hasCalls)) {
+          const rows = [];
+          if (hasBids || (hand.talonRevealed && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0)) {
+            let bidHtml = (hand.bidHistory || []).map((b, idx) => {
+              const cls = b.type === 'pass'
+                ? 'bg-slate-800/90 text-slate-400 border-slate-700'
+                : b.type === 'hold'
+                  ? 'bg-emerald-900/60 text-emerald-200 border-emerald-500/40'
+                  : 'bg-amber-500/15 text-amber-200 border-amber-400/40';
+              return `${idx > 0 ? '<span class="text-slate-600">→</span>' : ''}<span class="px-2 py-0.5 rounded-full border ${cls}"><strong>${PLAYERS[b.player]}:</strong> ${b.text}</span>`;
+            }).join('');
+            if (hand.talonRevealed && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length > 0) {
+              const talonBadges = hand.originalTalon.map(c => {
+                const m = SUIT_META[c.suit];
+                return `<span class="mini-card ${m.color}">${c.rank}${m.symbol}</span>`;
+              }).join(' ');
+              bidHtml += `${hasBids ? '<span class="text-slate-600">→</span>' : ''}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-200 border-amber-400/40"><strong>Талон:</strong> ${talonBadges}</span>`;
+            }
+            rows.push(`<div class="flex flex-wrap items-center justify-center gap-1">${bidHtml}</div>`);
           }
-          bidList.innerHTML = bidHtml;
+          if (hasCalls) {
+            const callHtml = hand.callHistory.map((c, idx) => {
+              let cls = 'bg-emerald-900/55 text-emerald-200 border-emerald-500/40';
+              if (c.type === 'contract') cls = 'bg-amber-500/20 text-amber-200 border-amber-400/50';
+              else if (c.type === 'pass') cls = 'bg-slate-800/90 text-slate-400 border-slate-700';
+              else if (c.type === 'invite') cls = 'bg-sky-900/60 text-sky-200 border-sky-400/45';
+              else if (c.type === 'kontra' || c.type === 'rekontra') cls = 'bg-rose-600/35 text-rose-100 border-rose-400/60 font-bold';
+              return `${idx > 0 ? '<span class="text-slate-600">→</span>' : ''}<span class="px-2 py-0.5 rounded-full border ${cls}"><strong>${PLAYERS[c.player]}:</strong> ${c.text}</span>`;
+            }).join('');
+            rows.push(`<div class="flex flex-wrap items-center justify-center gap-1 pt-1 border-t border-slate-800/80"><span class="text-[10px] uppercase tracking-wider text-amber-300/90 font-bold mr-0.5">Долазак:</span>${callHtml}</div>`);
+          }
+          bidList.innerHTML = rows.join('');
           bidBox.classList.remove('hidden');
         } else {
           bidBox.classList.add('hidden');
@@ -3617,9 +4047,38 @@
         renderOfferTriggerBar();
         renderHumanHand();
         renderScoreboard();
+        syncScoreboardLayout(false);
         updateUndoButton();
         saveActiveMatchState();
         applyLanguageToDOM();
+      }
+
+      function syncScoreboardLayout(scrollOnMobile = false) {
+        if (!hasExplicitScoreboardPref && typeof window !== 'undefined' && typeof window.innerWidth === 'number') {
+          displayConfig.showScoreboard = window.innerWidth >= 900;
+        }
+        const headerEl = document.querySelector('header');
+        if (headerEl && headerEl.offsetHeight > 0 && document.documentElement && document.documentElement.style && typeof document.documentElement.style.setProperty === 'function') {
+          document.documentElement.style.setProperty('--header-h', `${headerEl.offsetHeight}px`);
+        }
+        const ws = document.getElementById('workspace-grid');
+        const isOpen = Boolean(displayConfig.showScoreboard);
+        if (ws) {
+          ws.classList.toggle('mobile-panels-open', isOpen);
+          ws.classList.toggle('table-fullscreen', !isOpen);
+          ws.classList.toggle('phase-done', Boolean(hand && hand.phase === 'DONE'));
+        }
+        const btn = document.getElementById('btn-toggle-score');
+        if (btn) {
+          if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-pressed', isOpen ? 'true' : 'false');
+          btn.className = isOpen
+            ? 'px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 border border-emerald-400/80 text-[11px] sm:text-xs font-semibold text-white shadow transition'
+            : 'px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition';
+        }
+        if (scrollOnMobile && isOpen && typeof window !== 'undefined' && window.innerWidth < 900) {
+          const sb = document.getElementById('scoreboard-panel');
+          if (sb && typeof sb.scrollIntoView === 'function') sb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       }
 
       function renderCenterBoard() {
@@ -3665,6 +4124,10 @@
             });
           }
           board.appendChild(row);
+          return;
+        }
+        if (!board.innerHTML && (!board.children || board.children.length === 0)) {
+          board.classList.add('hidden');
         }
       }
 
@@ -3672,9 +4135,10 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = label;
-        btn.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow ${cls}`;
+        btn.className = `min-h-[44px] sm:min-h-[48px] px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition shadow ${cls}`;
         btn.addEventListener('click', onClick);
         container.appendChild(btn);
+        return btn;
       }
 
       function renderActionPanel() {
@@ -3685,6 +4149,7 @@
 
         const isBotTalonWait = hand.phase === 'TALON_REVEAL' && hand.declarer !== 0;
         if ((!isBotTalonWait && hand.turn !== 0) || hand.phase === 'PLAYING' || hand.phase === 'DONE') {
+          prijavaMenuOpen = false;
           panel.classList.add('hidden');
           return;
         }
@@ -3700,27 +4165,68 @@
         }
 
         if (hand.phase === 'BIDDING') {
+          const topRow = document.createElement('div');
+          topRow.className = 'w-full flex items-center justify-between gap-3 sm:gap-6';
+          addActionBtn(topRow, 'Даље', 'min-w-[92px] sm:min-w-[110px] bg-slate-700 hover:bg-slate-600 border border-slate-500/40 text-white', () => handleBidAction(0, 'PASS'));
+
+          const rightCluster = document.createElement('div');
+          rightCluster.className = 'flex items-center justify-end gap-2.5 sm:gap-3.5 flex-wrap';
+          topRow.appendChild(rightCluster);
+
+          const canShowHandMenu = !hand.prijavaMode ? !hand.hasFirstWord[0] : (hand.prijavaLevel === 1 || hand.prijavaLevel < 3);
+
           if (!hand.prijavaMode) {
             prompt.textContent = 'Твој ред за лицитацију:';
-            addActionBtn(btns, 'Даље', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleBidAction(0, 'PASS'));
             if (canHold(0)) {
-              addActionBtn(btns, `Моје (${hand.currentBid})`, 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleBidAction(0, 'HOLD'));
+              addActionBtn(rightCluster, `Моје (${hand.currentBid})`, 'min-w-[100px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm sm:text-base', () => handleBidAction(0, 'HOLD'));
             }
             if (canRaiseRegular(0)) {
               const nv = nextRegularBidValue();
-              addActionBtn(btns, String(nv), 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleBidAction(0, 'BID', nv));
-            }
-            if (!hand.hasFirstWord[0]) {
-              addActionBtn(btns, 'Игра', 'bg-indigo-500 hover:bg-indigo-400 text-white', () => handleBidAction(0, 'IGRA'));
-              addActionBtn(btns, 'Бетл (из руке)', 'bg-purple-600 hover:bg-purple-500 text-white', () => handleBidAction(0, 'PRIJAVA_BETL'));
-              addActionBtn(btns, 'Санс (из руке)', 'bg-fuchsia-600 hover:bg-fuchsia-500 text-white', () => handleBidAction(0, 'PRIJAVA_SANS'));
+              addActionBtn(rightCluster, String(nv), 'min-w-[80px] sm:min-w-[96px] bg-amber-500 hover:bg-amber-400 text-slate-950 text-base sm:text-lg font-extrabold', () => handleBidAction(0, 'BID', nv));
             }
           } else {
             prompt.textContent = 'Пријављена је игра — твоја прва реч:';
-            addActionBtn(btns, 'Даље', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleBidAction(0, 'PASS'));
-            if (hand.prijavaLevel === 1) addActionBtn(btns, 'Игра', 'bg-indigo-500 hover:bg-indigo-400 text-white', () => handleBidAction(0, 'IGRA'));
-            if (hand.prijavaLevel < 2) addActionBtn(btns, 'Бетл', 'bg-purple-600 hover:bg-purple-500 text-white', () => handleBidAction(0, 'PRIJAVA_BETL'));
-            if (hand.prijavaLevel < 3) addActionBtn(btns, 'Санс', 'bg-fuchsia-600 hover:bg-fuchsia-500 text-white', () => handleBidAction(0, 'PRIJAVA_SANS'));
+          }
+
+          if (canShowHandMenu) {
+            const toggleBtn = addActionBtn(
+              rightCluster,
+              prijavaMenuOpen ? 'Игра ▴' : 'Игра ▾',
+              'min-w-[96px] bg-indigo-600 hover:bg-indigo-500 border border-indigo-300/40 text-white',
+              () => {
+                prijavaMenuOpen = !prijavaMenuOpen;
+                renderActionPanel();
+                applyLanguageToDOM();
+              }
+            );
+            if (typeof toggleBtn.setAttribute === 'function') toggleBtn.setAttribute('aria-expanded', prijavaMenuOpen ? 'true' : 'false');
+          } else {
+            prijavaMenuOpen = false;
+          }
+
+          btns.appendChild(topRow);
+
+          if (canShowHandMenu && prijavaMenuOpen) {
+            const sub = document.createElement('div');
+            sub.className = 'w-full mt-2.5 pt-2.5 border-t border-indigo-400/30 bg-indigo-950/55 rounded-xl p-2.5 space-y-2';
+            const lbl = document.createElement('div');
+            lbl.className = 'text-[11px] font-semibold text-indigo-200 uppercase tracking-wide';
+            lbl.textContent = 'Пријава игре из руке:';
+            sub.appendChild(lbl);
+
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-3 gap-2.5 sm:gap-3';
+            if (!hand.prijavaMode || hand.prijavaLevel === 1) {
+              addActionBtn(grid, 'Игра', 'w-full px-2 bg-indigo-500 hover:bg-indigo-400 text-white', () => handleBidAction(0, 'IGRA'));
+            }
+            if (!hand.prijavaMode || hand.prijavaLevel < 2) {
+              addActionBtn(grid, 'Бетл', 'w-full px-2 bg-purple-600 hover:bg-purple-500 text-white', () => handleBidAction(0, 'PRIJAVA_BETL'));
+            }
+            if (!hand.prijavaMode || hand.prijavaLevel < 3) {
+              addActionBtn(grid, 'Санс', 'w-full px-2 bg-fuchsia-600 hover:bg-fuchsia-500 text-white', () => handleBidAction(0, 'PRIJAVA_SANS'));
+            }
+            sub.appendChild(grid);
+            btns.appendChild(sub);
           }
         } else if (hand.phase === 'IGRA_SUIT') {
           const avail = Rules.getAvailableIgraSuits(hand);
@@ -3749,20 +4255,25 @@
         } else if (hand.phase === 'FOLLOW_STATEMENTS') {
           const firstPassed = hand.callIndex === 1 && !hand.following[hand.callOrder[0]];
           prompt.textContent = `${PLAYERS[hand.declarer]} игра ${GAME_TYPES[hand.gameType].name}. Твоја изјава:`;
+          const row = document.createElement('div');
+          row.className = 'w-full flex flex-wrap items-center justify-between gap-3';
+          addActionBtn(row, 'Не пратим', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleFollowStatement(0, 'PASS'));
+          const right = document.createElement('div');
+          right.className = 'flex flex-wrap items-center justify-end gap-2';
           if (firstPassed) {
             const useSam = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
-            addActionBtn(btns, 'Не пратим', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleFollowStatement(0, 'PASS'));
-            addActionBtn(btns, useSam ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, useSam ? 'SAM' : 'MOZE'));
+            addActionBtn(right, useSam ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, useSam ? 'SAM' : 'MOZE'));
             if (Rules.canUseZovem(hand.isUnrefedPikTalon)) {
-              addActionBtn(btns, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleFollowStatement(0, 'ZOVEM'));
+              addActionBtn(right, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleFollowStatement(0, 'ZOVEM'));
             }
             if (Rules.canGiveKontra(hand.gameType, hand.isHandGame)) {
-              addActionBtn(btns, 'Контра (×2)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleFollowStatement(0, 'KONTRA'));
+              addActionBtn(right, 'Контра (×2)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleFollowStatement(0, 'KONTRA'));
             }
           } else {
-            addActionBtn(btns, 'Не пратим', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleFollowStatement(0, 'PASS'));
-            addActionBtn(btns, 'Пратим', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, 'FOLLOW'));
+            addActionBtn(right, 'Пратим', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, 'FOLLOW'));
           }
+          row.appendChild(right);
+          btns.appendChild(row);
         } else if (hand.phase === 'KONTRA_ROUND') {
           const followersCount = hand.callOrder.filter(p => hand.following[p]).length;
           const lone = followersCount === 1 && Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
@@ -3779,14 +4290,20 @@
           }
         } else if (hand.phase === 'REKONTRA_DECISION') {
           prompt.textContent = `${PLAYERS[hand.kontraGiver]} је дао КОНТРУ! Хоћеш ли реконтру (×4)?`;
-          addActionBtn(btns, 'Играмо (×2)', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleRekontraDecision(0, false));
-          addActionBtn(btns, 'Реконтра (×4)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleRekontraDecision(0, true));
+          const row = document.createElement('div');
+          row.className = 'w-full flex flex-wrap items-center justify-between gap-3';
+          addActionBtn(row, 'Играмо (×2)', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleRekontraDecision(0, false));
+          addActionBtn(row, 'Реконтра (×4)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleRekontraDecision(0, true));
+          btns.appendChild(row);
         } else if (hand.phase === 'OFFER_RESPONSE') {
           const o = hand.offer;
           const desc = o.type === 'ALL' ? 'носи све до краја' : o.type === 'NO_FALL' ? 'нема пад' : `заједно ${o.targetTricks} шт.`;
           prompt.textContent = `${PLAYERS[hand.declarer]} нуди: ${desc}.`;
-          addActionBtn(btns, 'Одбијам', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleOfferResponse(0, false));
-          addActionBtn(btns, 'Прихватам', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleOfferResponse(0, true));
+          const row = document.createElement('div');
+          row.className = 'w-full flex flex-wrap items-center justify-between gap-3';
+          addActionBtn(row, 'Одбијам', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleOfferResponse(0, false));
+          addActionBtn(row, 'Прихватам', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleOfferResponse(0, true));
+          btns.appendChild(row);
         }
       }
 
@@ -3973,6 +4490,10 @@
             } else if (item.isHandGame) {
               parts.push(`<div class="bg-slate-900/70 rounded px-2 py-1 text-[11px] text-slate-400"><span class="text-amber-300 font-semibold">Талон:</span> Игра из руке (није отваран)</div>`);
             }
+            if (item.callHistory && item.callHistory.length > 0) {
+              const callsStr = item.callHistory.map(c => `<span class="text-slate-200"><strong>${PLAYERS[c.player]}:</strong> ${c.text}</span>`).join(' <span class="text-slate-600">→</span> ');
+              parts.push(`<div class="bg-slate-900/70 rounded px-2 py-1 text-[11px] leading-snug"><span class="text-amber-300 font-semibold">Долазак:</span> ${callsStr}</div>`);
+            }
             return parts.join('');
           };
 
@@ -4054,18 +4575,28 @@
       document.getElementById('btn-new-match').addEventListener('click', () => initMatch());
       document.getElementById('btn-sound').addEventListener('click', e => {
         soundEnabled = !soundEnabled;
+        if (!soundEnabled) cancelVoiceQueue();
         e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
         savePreferences();
       });
       document.getElementById('btn-toggle-score').addEventListener('click', () => {
-        const ws = document.getElementById('workspace-grid');
-        const opened = ws.classList.toggle('mobile-panels-open');
-        if (opened) {
-          document.getElementById('scoreboard-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        hasExplicitScoreboardPref = true;
+        displayConfig.showScoreboard = !displayConfig.showScoreboard;
+        savePreferences();
+        syncScoreboardLayout(true);
       });
       document.getElementById('btn-undo-move').addEventListener('click', () => {
         performSoloUndo();
+      });
+      document.getElementById('btn-voice-quick').addEventListener('click', () => {
+        unlockSpeechOnGesture();
+        displayConfig.voiceEnabled = !displayConfig.voiceEnabled;
+        if (!displayConfig.voiceEnabled) cancelVoiceQueue();
+        savePreferences();
+        renderAll();
+        if (displayConfig.voiceEnabled && soundEnabled) {
+          speakPlayerAction(0, 'Glas uključen', { force: true, interrupt: true });
+        }
       });
       document.getElementById('btn-beginner-quick').addEventListener('click', () => {
         soloAssistConfig.beginnerMode = !soloAssistConfig.beginnerMode;
@@ -4079,12 +4610,30 @@
         document.getElementById('cfg-talon-delay').value = String(displayConfig.talonDelayMode);
         document.getElementById('cfg-bid-history').checked = displayConfig.showBidHistory;
         document.getElementById('cfg-summary-history').checked = displayConfig.summaryHistoryEnabled;
+        const voiceChk = document.getElementById('cfg-voice-enabled');
+        if (voiceChk) voiceChk.checked = Boolean(displayConfig.voiceEnabled);
+        for (let p = 0; p < 3; p++) {
+          const sel = document.getElementById(`cfg-voice-${p}`);
+          if (sel) sel.dataset.pendingValue = (displayConfig.voicePlayers && displayConfig.voicePlayers[p]) || ['sr-RS', 'hr-HR', 'bs-BA'][p];
+        }
+        populateVoiceSelects();
         document.getElementById('cfg-beginner').checked = soloAssistConfig.beginnerMode;
         document.getElementById('cfg-detailed-history').checked = soloAssistConfig.detailedHistory;
         const diffSel = document.getElementById('cfg-bot-difficulty');
         if (diffSel) diffSel.value = String(soloAssistConfig.botDifficulty || 'standard');
         showModal('modal-settings');
       });
+      for (let p = 0; p < 3; p++) {
+        const testBtn = document.getElementById(`btn-test-voice-${p}`);
+        if (testBtn) {
+          testBtn.addEventListener('click', () => {
+            unlockSpeechOnGesture();
+            const sel = document.getElementById(`cfg-voice-${p}`);
+            const choice = sel ? sel.value : null;
+            speakVoiceSample(p, choice);
+          });
+        }
+      }
       document.getElementById('btn-close-settings').addEventListener('click', () => hideModal('modal-settings'));
       document.getElementById('btn-save-settings').addEventListener('click', () => {
         const nb = parseInt(document.getElementById('cfg-bula').value, 10) || 100;
@@ -4095,6 +4644,17 @@
         displayConfig.talonDelayMode = document.getElementById('cfg-talon-delay').value;
         displayConfig.showBidHistory = document.getElementById('cfg-bid-history').checked;
         displayConfig.summaryHistoryEnabled = document.getElementById('cfg-summary-history').checked;
+        const voiceChk = document.getElementById('cfg-voice-enabled');
+        if (voiceChk) {
+          displayConfig.voiceEnabled = voiceChk.checked;
+          if (!displayConfig.voiceEnabled) cancelVoiceQueue();
+        }
+        const nextVoices = ['sr-RS', 'hr-HR', 'bs-BA'];
+        for (let p = 0; p < 3; p++) {
+          const sel = document.getElementById(`cfg-voice-${p}`);
+          if (sel && sel.value) nextVoices[p] = sel.value;
+        }
+        displayConfig.voicePlayers = nextVoices;
         soloAssistConfig.beginnerMode = document.getElementById('cfg-beginner').checked;
         soloAssistConfig.detailedHistory = document.getElementById('cfg-detailed-history').checked;
         const diffSel = document.getElementById('cfg-bot-difficulty');
@@ -4107,6 +4667,9 @@
         if (changed) initMatch();
         else renderAll();
       });
+      document.addEventListener('pointerdown', unlockSpeechOnGesture, { once: true });
+      document.addEventListener('keydown', unlockSpeechOnGesture, { once: true });
+      window.addEventListener('resize', () => syncScoreboardLayout(false));
       document.getElementById('btn-rules').addEventListener('click', () => showModal('modal-rules'));
       document.getElementById('btn-close-rules').addEventListener('click', () => hideModal('modal-rules'));
       document.getElementById('btn-ok-rules').addEventListener('click', () => hideModal('modal-rules'));
@@ -4235,11 +4798,14 @@
         for (let i = 0; i < str.length; i++) {
           const ch = str[i];
           if (ch === 'Љ' || ch === 'Њ' || ch === 'Џ') {
+            const prev = str[i - 1] || '';
             const next = str[i + 1] || '';
-            const nextIsUpper = next && next === next.toUpperCase() && next !== next.toLowerCase();
-            const dig = ch === 'Љ' ? (nextIsUpper ? 'LJ' : 'Lj')
-                      : ch === 'Њ' ? (nextIsUpper ? 'NJ' : 'Nj')
-                      : (nextIsUpper ? 'DŽ' : 'Dž');
+            const isUpper = c => Boolean(c && c === c.toUpperCase() && c !== c.toLowerCase());
+            const isLetter = c => Boolean(c && c.toLowerCase() !== c.toUpperCase());
+            const useAllCaps = isUpper(next) || (!isLetter(next) && isUpper(prev));
+            const dig = ch === 'Љ' ? (useAllCaps ? 'LJ' : 'Lj')
+                      : ch === 'Њ' ? (useAllCaps ? 'NJ' : 'Nj')
+                      : (useAllCaps ? 'DŽ' : 'Dž');
             out += dig;
           } else {
             out += CYR_TO_LAT_MAP[ch] !== undefined ? CYR_TO_LAT_MAP[ch] : ch;
@@ -4394,7 +4960,28 @@
         'Крај партије!': 'Match Over!',
         'Покрени нову партију': 'Start New Match',
         'Завршни збир була:': 'Final bule sum:',
-        'Коначан резултат (мање је боље)': 'Final Score (lower is better)'
+        'Коначан резултат (мање је боље)': 'Final Score (lower is better)',
+        'Историја лицитације и доласка': 'Bidding & Contract History',
+        'Прикажи историју лицитације и доласка на столу': 'Show bidding & contract history on table',
+        'Долазак:': 'Contract & Follow:',
+        'Прати': 'Follows',
+        'Игра ▾': 'Hand Game ▾',
+        'Игра ▴': 'Hand Game ▴',
+        'Пријава игре из руке:': 'Declare hand game (no talon):',
+        '🗣️ Глас: ИСКЉ': '🗣️ Voice: OFF',
+        '🗣️ Глас: УКЉ': '🗣️ Voice: ON',
+        '🗣️ Гласовне најаве (изговор лицитације, адута и одговора)': '🗣️ Voice announcements (speak bids, trump & responses)',
+        'Гласови играча (за слабовиде):': 'Player voices (accessibility):',
+        'Ти (играч):': 'You (player):',
+        'Милан (десно):': 'Milan (right):',
+        'Јован (лево):': 'Jovan (left):',
+        'Српски (sr-RS)': 'Serbian (sr-RS)',
+        'Хрватски (hr-HR)': 'Croatian (hr-HR)',
+        'Босански (bs-BA)': 'Bosnian (bs-BA)',
+        'Без гласа (искључено)': 'Muted (no voice)',
+        '🔊 Тест': '🔊 Test',
+        'Прегледач на овом уређају не подржава гласовну синтезу (Web Speech API).': 'This browser does not support speech synthesis (Web Speech API).',
+        'Није пронађен локални sr/hr/bs глас — систем ће користити подразумевани глас уређаја (на Android/iPad можеш преузети глас у подешавањима система).': 'No local sr/hr/bs voice found — the system default voice will be used (you can download a voice in Android/iPad system settings).'
       };
 
       const ENG_RULES_PARAS = [
@@ -4516,6 +5103,10 @@
           [/Не враћам \(играј Контру\)/g, 'No Rekontra (play Kontra)'],
           [/Купује \((\d+)\)/g, 'Buys ($1)'],
           [/Пријава:\s*/g, 'Declared: '],
+          [/Контракт:\s*/g, 'Contract: '],
+          [/Зовем \(([^)]+)\)/g, 'Invite ($1)'],
+          [/Играмо \(×2\)/g, 'Play on (×2)'],
+          [/Пронађено гласова за наш језик:\s*(\d+)\s*\(([^)]+)\)\.\s*Различита висина тона додатно одваја играче\./g, 'South Slavic voices found: $1 ($2). Different pitch settings help distinguish players.'],
           [/Истинита лицитација/g, 'Truthful bidding'],
           [/Одбацивање за/g, 'Discard for'],
           [/Објава игре: препорука је/g, 'Declare contract: recommended is'],

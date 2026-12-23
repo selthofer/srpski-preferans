@@ -858,5 +858,266 @@ test('Regresija ruke #12: Hard bot i Savetnik čuvaju Q♣ na štihu #2 i izbega
   assert.ok(api.toEng(coachForce.text).includes('Forcing defense: declarer is void in'), 'ENG prevod za skraćivanje aduta mora raditi');
 });
 
+// ---------------------------------------------------------------------------
+// 9. UI/UX, TABLA FULLSCREEN, ISTORIJA DOLASKA, MINI-MENI I GLASOVNE NAJAVE (TTS)
+// ---------------------------------------------------------------------------
+test('callHistory normalizacija, izolacija soloAssistConfig, Tabla toggle, Игра ▾ mini-meni i TTS najave', () => {
+  // 1) Normalizacija starih sačuvanih partija bez callHistory / bidHistory
+  const norm = Rules.normalizeLoadedMatchPayload({
+    match: makeMatch(),
+    hand: {
+      phase: 'PLAYING',
+      declarer: 0,
+      gameType: 'HERC',
+      hands: [[], [], []],
+      activePlayers: [0, 1, 2],
+      currentTrick: []
+    }
+  });
+  assert.deepEqual(norm.hand.bidHistory, []);
+  assert.deepEqual(norm.hand.callHistory, []);
+
+  // 2) Sandbox za testiranje stvarnog koda iz index.html sa mock DOM-om i mock speechSynthesis
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+
+  const makeEl = (tag = 'div', id = '') => {
+    const classes = new Set();
+    const attrs = {};
+    const listeners = {};
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      id,
+      style: { setProperty() {} },
+      dataset: {},
+      children: [],
+      textContent: '',
+      _innerHTML: '',
+      value: '',
+      checked: false,
+      disabled: false,
+      offsetHeight: 56,
+      className: '',
+      classList: {
+        add(...cs) { cs.forEach(c => classes.add(c)); },
+        remove(...cs) { cs.forEach(c => classes.delete(c)); },
+        toggle(c, force) {
+          const next = force === undefined ? !classes.has(c) : Boolean(force);
+          if (next) classes.add(c); else classes.delete(c);
+          return next;
+        },
+        contains(c) { return classes.has(c); }
+      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      addEventListener(type, fn) {
+        if (!listeners[type]) listeners[type] = [];
+        listeners[type].push(fn);
+      },
+      click() { (listeners.click || []).forEach(fn => fn({ currentTarget: el, preventDefault() {} })); },
+      appendChild(child) { el.children.push(child); return child; },
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      closest: () => null,
+      scrollIntoView() {}
+    };
+    Object.defineProperty(el, 'innerHTML', {
+      get() { return el._innerHTML; },
+      set(v) { el._innerHTML = String(v); if (v === '') el.children = []; }
+    });
+    Object.defineProperty(el, 'options', {
+      get() { return el.children; }
+    });
+    return el;
+  };
+
+  const els = {};
+  const getEl = (id) => {
+    if (!els[id]) els[id] = makeEl('div', id);
+    return els[id];
+  };
+  const headerEl = makeEl('header', 'top-header');
+
+  const spoken = [];
+  function MockUtterance(text) {
+    this.text = text;
+    this.voice = null;
+    this.lang = '';
+    this.pitch = 1;
+    this.rate = 1;
+  }
+  const mockVoices = [
+    { name: 'Milica', lang: 'sr-RS', voiceURI: 'sr-1' },
+    { name: 'Lana', lang: 'hr-HR', voiceURI: 'hr-1' }
+  ];
+  const mockSynth = {
+    getVoices: () => mockVoices,
+    speak: (u) => spoken.push({ text: u.text, lang: u.lang, voice: u.voice ? u.voice.name : null, pitch: u.pitch }),
+    cancel: () => {},
+    resume: () => {},
+    addEventListener: () => {}
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', style: { setProperty() {} } },
+      body: makeEl('body'),
+      getElementById: getEl,
+      querySelector: (sel) => sel === 'header' ? headerEl : null,
+      querySelectorAll: () => [],
+      createElement: (tag) => makeEl(tag),
+      createTreeWalker: () => ({ nextNode: () => null }),
+      addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules,
+      speechSynthesis: mockSynth,
+      SpeechSynthesisUtterance: MockUtterance,
+      addEventListener() {},
+      innerWidth: 412, // telefon
+      AudioContext: null,
+      webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__uiApi = {
+      getConfigs: () => ({ display: displayConfig, solo: soloAssistConfig }),
+      setHand(m, h) { match = m; hand = h; prijavaMenuOpen = false; },
+      getHand: () => hand,
+      render() { renderAll(); },
+      renderActions() { renderActionPanel(); },
+      declare: (g) => declareGame(g),
+      follow: (p, a) => handleFollowStatement(p, a),
+      rekontra: (p, d) => handleRekontraDecision(p, d),
+      toLat: (s) => cyrToLat(s),
+      toEng: (s) => cirToEng(s),
+      exactEng: (s) => ENG_EXACT[s]
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__uiApi;
+
+  // A) Izolacija soloAssistConfig vs displayConfig
+  const { display, solo } = api.getConfigs();
+  assert.equal('showScoreboard' in solo, false, 'showScoreboard NE sme biti u soloAssistConfig');
+  assert.equal('voiceEnabled' in solo, false, 'voiceEnabled NE sme biti u soloAssistConfig');
+  assert.equal('voicePlayers' in solo, false, 'voicePlayers NE sme biti u soloAssistConfig');
+  assert.equal(display.showScoreboard, false, 'Na telefonu (412px) Tabla po defaultu počinje zatvorena');
+  assert.deepEqual(Array.from(display.voicePlayers), ['sr-RS', 'hr-HR', 'bs-BA']);
+
+  // B) Tabla toggle menja showScoreboard, .table-fullscreen i aria-pressed
+  const m = makeMatch({ handNumber: 1 });
+  const hBid = {
+    phase: 'BIDDING', dealer: 2, forehand: 0, turn: 0,
+    passedBid: [false, false, false], hasSpokenRegular: [false, false, false], hasFirstWord: [false, false, false],
+    currentBid: 0, highestBidder: null, bidHistory: [], callHistory: [],
+    prijavaMode: false, prijavaLevel: 0, prijavaLeader: null, prijavaIgraPlayers: [],
+    prijavaSuitIndex: 0, prijavaBestSuit: null, prijavaSuitWinner: null, isHandGame: false,
+    bubbles: ['', '', ''], declarer: null, gameType: null, contractValue: 0,
+    isRefeHand: false, isUnrefedPikTalon: false,
+    callOrder: [], callIndex: 0, following: [false, false, false], callDecisions: [null, null, null],
+    inviter: null, kontraFactor: 1, kontraGiver: null, kontraOrder: [], kontraIndex: 0,
+    activePlayers: [], trickLeader: null, currentTrick: [], tricksWon: [0, 0, 0],
+    trickNumber: 1, trickResolving: false, trickLog: [], playedCardIds: new Set(),
+    voidSuits: Rules.createEmptyVoidSuits(), offer: null,
+    hands: [[card('PIK', 'A')], [card('KARO', 'A')], [card('HERC', 'A')]],
+    originalTalon: [card('TREF', '7'), card('TREF', '8')]
+  };
+  api.setHand(m, hBid);
+  api.render();
+  assert.equal(getEl('btn-toggle-score').getAttribute('aria-pressed'), 'false');
+  assert.equal(getEl('workspace-grid').classList.contains('table-fullscreen'), true);
+  assert.ok(getEl('btn-toggle-score').className.includes('bg-slate-800'), 'Zatvorena Tabla mora biti siva, ne zelena');
+
+  getEl('btn-toggle-score').click();
+  assert.equal(display.showScoreboard, true);
+  assert.equal(getEl('btn-toggle-score').getAttribute('aria-pressed'), 'true');
+  assert.equal(getEl('workspace-grid').classList.contains('table-fullscreen'), false);
+  assert.ok(getEl('btn-toggle-score').className.includes('bg-emerald-700'), 'Otvorena Tabla mora biti zelena');
+
+  // C) Licitacija: odvojeno "Даље" od broja i mini-meni "Игра ▾" -> "Игра", "Бетл", "Санс"
+  const collectTexts = (node) => {
+    const out = [];
+    if (node.textContent) out.push(node.textContent);
+    (node.children || []).forEach(ch => out.push(...collectTexts(ch)));
+    return out;
+  };
+  const textsClosed = collectTexts(getEl('action-buttons'));
+  assert.ok(textsClosed.includes('Даље'), 'Mora postojati dugme Даље');
+  assert.ok(textsClosed.includes('2'), 'Mora postojati dugme 2');
+  assert.ok(textsClosed.includes('Игра ▾'), 'Mora postojati mini-meni dugme Игра ▾');
+  assert.equal(textsClosed.includes('Бетл'), false, 'Бетл mora biti skriven dok se ne otvori Игра ▾');
+  assert.equal(textsClosed.includes('Санс'), false, 'Санс mora biti skriven dok se ne otvori Игра ▾');
+
+  // Klik na "Игра ▾" otvara mini-meni sa 3 opcije
+  const findBtnByText = (node, txt) => {
+    if (node.tagName === 'BUTTON' && node.textContent === txt) return node;
+    for (const ch of (node.children || [])) {
+      const f = findBtnByText(ch, txt);
+      if (f) return f;
+    }
+    return null;
+  };
+  findBtnByText(getEl('action-buttons'), 'Игра ▾').click();
+  const textsOpen = collectTexts(getEl('action-buttons'));
+  assert.ok(textsOpen.includes('Игра ▴'));
+  assert.ok(textsOpen.includes('Игра'));
+  assert.ok(textsOpen.includes('Бетл'));
+  assert.ok(textsOpen.includes('Санс'));
+
+  // D) Glasovne najave (TTS) + callHistory tok + vidljivost #bid-history-box u PLAYING
+  display.voiceEnabled = true;
+  hBid.phase = 'DECLARE';
+  hBid.declarer = 0;
+  hBid.currentBid = 2;
+  hBid.bidHistory = [{ player: 0, text: '2', type: 'bid', val: 2 }, { player: 1, text: 'Даље', type: 'pass' }, { player: 2, text: 'Даље', type: 'pass' }];
+  api.declare('HERC');     // P0: Kontrakt Herc (sr-RS -> Milica)
+  api.follow(1, 'PASS');   // P1: Ne pratim (hr-HR -> Lana)
+  api.follow(2, 'KONTRA'); // P2: Kontra! (bs-BA -> fallback Lana sa različitom visinom tona)
+  api.rekontra(0, true);   // P0: Rekontra! (sr-RS -> Milica)
+
+  const hNow = api.getHand();
+  assert.equal(hNow.phase, 'PLAYING');
+  assert.equal(hNow.callHistory.length, 4);
+  assert.deepEqual(Array.from(hNow.callHistory, x => x.type), ['contract', 'pass', 'kontra', 'rekontra']);
+  assert.equal(getEl('bid-history-box').classList.contains('hidden'), false, 'Историја лицитације и доласка mora ostati vidljiva u PLAYING');
+  assert.ok(getEl('bid-history-list').innerHTML.includes('Долазак:'));
+  assert.ok(getEl('bid-history-list').innerHTML.includes('Контра!'));
+  assert.ok(getEl('bid-history-list').innerHTML.includes('Реконтра!'));
+
+  // Provera TTS poziva i različitih visina tona za 3 igrača
+  assert.equal(spoken.length, 4);
+  assert.equal(spoken[0].voice, 'Milica');
+  assert.equal(spoken[0].text, 'Igram Herc');
+  assert.equal(spoken[1].voice, 'Lana');
+  assert.equal(spoken[1].text, 'Ne pratim');
+  assert.equal(spoken[2].text, 'Kontra!');
+  assert.notEqual(spoken[1].pitch, spoken[2].pitch, 'Milan i Jovan moraju imati različitu visinu tona i kad dele isti regionalni glas');
+  assert.equal(spoken[3].text, 'Rekontra!');
+
+  // E) ENG prevodi za nove oznake
+  assert.equal(api.exactEng('Историја лицитације и доласка'), 'Bidding & Contract History');
+  assert.equal(api.exactEng('Игра ▾'), 'Hand Game ▾');
+  assert.equal(api.toEng('Контракт: Херц'), 'Contract: Herc');
+  assert.equal(api.toEng('Зовем (Јован)'), 'Invite (Jovan)');
+  assert.equal(api.toEng('Играмо (×2)'), 'Play on (×2)');
+  assert.equal(api.toLat('🗣️ Глас: ИСКЉ'), '🗣️ Glas: ISKLJ');
+  assert.equal(api.toLat('🎓 Почетник: УКЉ'), '🎓 Početnik: UKLJ');
+  assert.equal(api.toLat('Љубав'), 'Ljubav');
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

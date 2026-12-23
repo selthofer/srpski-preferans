@@ -893,6 +893,8 @@
     if (!Array.isArray(match.history)) match.history = [];
 
     hand.playedCardIds = new Set(Array.isArray(hand.playedCardIds) ? hand.playedCardIds : []);
+    if (!Array.isArray(hand.bidHistory)) hand.bidHistory = [];
+    if (!Array.isArray(hand.callHistory)) hand.callHistory = [];
     if (!Array.isArray(hand.currentTrick)) hand.currentTrick = [];
     if (!Array.isArray(hand.activePlayers)) hand.activePlayers = [];
     if (!hand.voidSuits || typeof hand.voidSuits !== 'object') {
