@@ -1738,5 +1738,238 @@ test('Regresija ruke #42/#46, ubrzana igra između botova (solo) i potvrda za No
   }
 });
 
+test('Regresija ruke #14: nedominirano odbacivanje (u adutu/Sansu nikad ne baca Q♦ dok čuva 9♦; obrnuto u Betlu)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => ({
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {} }, dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { return c; }, textContent: '', innerHTML: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 412,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t24 = {
+      setState(m, h) {
+        match = m; hand = h;
+        soloAssistConfig.beginnerMode = true;
+        coachCache = { key: '', value: null };
+      },
+      runCoach() { coachCache = { key: '', value: null }; return getBeginnerAdvice(); },
+      bestDisc: (c12, g, tr) => mcBestDiscardForGame(c12, g, tr)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t24;
+
+  // Ruka #14: 9♠ J♠ K♠ · 9♦ Q♦ A♦ · K♣ A♣ · 7♥ 10♥ K♥ A♥ (talon K♠ 10♥)
+  const h14Cards12 = [
+    card('PIK', '9'), card('PIK', 'J'), card('PIK', 'K'),
+    card('KARO', '9'), card('KARO', 'Q'), card('KARO', 'A'),
+    card('TREF', 'K'), card('TREF', 'A'),
+    card('HERC', '7'), card('HERC', '10'), card('HERC', 'K'), card('HERC', 'A')
+  ];
+  for (let i = 0; i < 10; i++) {
+    api.setState(makeMatch({ handNumber: 14 }), {
+      phase: 'DISCARD', dealer: 0, forehand: 1, declarer: 0, turn: 0, currentBid: 2,
+      isHandGame: false, isUnrefedPikTalon: false, talonRevealed: true,
+      talon: [card('PIK', 'K'), card('HERC', '10')],
+      originalTalon: [card('PIK', 'K'), card('HERC', '10')],
+      bidHistory: [], callHistory: [], following: [true, false, false], activePlayers: [0, 1, 2],
+      currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0], trickLog: [],
+      playedCardIds: new Set(), voidSuits: Rules.createEmptyVoidSuits(),
+      shownSuit: { 0: null, 1: null, 2: null }, hands: [h14Cards12.slice(), [], []]
+    });
+    const adv = api.runCoach();
+    assert.ok(adv && adv.text.includes('Херц'), `Pokušaj #${i + 1}: Očekivan Herc, dobijeno: ${adv && adv.text}`);
+    assert.ok(!adv.recommendedCardIds.includes('KARO_Q'), `Pokušaj #${i + 1}: NE sme preporučiti bacanje Q♦! Dobijeno ${adv.recommendedCardIds}`);
+    assert.deepEqual(Array.from(adv.recommendedCardIds).sort(), ['KARO_9', 'PIK_9'],
+      `Pokušaj #${i + 1}: Očekivano bacanje 9♠ i 9♦, dobijeno ${adv.recommendedCardIds}`);
+  }
+
+  // Opšta invarijanta dominacije: za sve adutske/Sans igre nikad ne baca jaču kartu boje ako čuva slabiju iz iste boje
+  for (const g of ['PIK', 'KARO', 'HERC', 'TREF', 'SANS']) {
+    const res = api.bestDisc(h14Cards12, g, 40);
+    for (const d of res.disc2) {
+      const lowerKept = res.kept10.some(k => k.suit === d.suit && k.value < d.value);
+      assert.equal(lowerKept, false, `${g}: bačena ${d.id} dok je zadržana niža karta iste boje!`);
+    }
+  }
+  // U Betlu obrnuto: nikad ne baca slabiju kartu boje ako čuva jaču iz iste boje
+  const betlRes = api.bestDisc(h14Cards12, 'BETL', 40);
+  for (const d of betlRes.disc2) {
+    const higherKept = betlRes.kept10.some(k => k.suit === d.suit && k.value > d.value);
+    assert.equal(higherKept, false, `BETL: bačena ${d.id} dok je zadržana viša karta iste boje!`);
+  }
+});
+
+test('Igra u dvoje (Sam): Savetnik i bot NE šalju signale nepostojećem partneru i čuvaju K-x gardu', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => ({
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {} }, dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { return c; }, textContent: '', innerHTML: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 412,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t25 = {
+      setState(m, h, diff) {
+        match = m; hand = h;
+        soloAssistConfig.botDifficulty = diff || 'standard';
+        soloAssistConfig.beginnerMode = true;
+        coachCache = { key: '', value: null };
+      },
+      getHand: () => hand,
+      runCoach() { coachCache = { key: '', value: null }; return getBeginnerAdvice(); },
+      runBotPlay: (p) => botPlayCard(p),
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t25;
+
+  const defCards = [
+    card('PIK', '8'), card('PIK', 'K'), card('PIK', 'A'),
+    card('HERC', '9'), card('HERC', 'K'),
+    card('KARO', '10')
+  ];
+  const makeDiscardHand = (isTwoPlayer) => ({
+    phase: 'PLAYING', dealer: 2, forehand: 0, declarer: 2, turn: 0, gameType: 'TREF',
+    isHandGame: false, isUnrefedPikTalon: false, kontraFactor: 1, kontraGiver: null, inviter: null,
+    originalTalon: [card('TREF', 'Q'), card('KARO', '7')], bidHistory: [], callHistory: [],
+    bubbles: ['', '', ''], callOrder: [0, 1], callIndex: 1,
+    callDecisions: isTwoPlayer ? ['FOLLOW', 'PASS', null] : ['FOLLOW', 'FOLLOW', null],
+    following: isTwoPlayer ? [true, false, true] : [true, true, true],
+    activePlayers: isTwoPlayer ? [0, 2] : [0, 1, 2],
+    currentTrick: [{ player: 2, card: card('TREF', 'A') }],
+    trickNumber: 5, tricksWon: [1, 0, 3], trickLog: [], trickResolving: false,
+    playedCardIds: new Set(['TREF_A']), voidSuits: Rules.createEmptyVoidSuits(),
+    shownSuit: { 0: null, 1: null, 2: null }, partnerExplainNote: '',
+    hands: [defCards.slice(), [card('TREF', '7')], [card('TREF', 'K')]]
+  });
+
+  // 1) U dvoje (Sam): NE sme pominjati partnera ni bacati iz najjače boje (PIK_8) niti ogoljavati K♥ (HERC_9) -> baca KARO_10!
+  api.setState(makeMatch({ handNumber: 20 }), makeDiscardHand(true), 'standard');
+  const adv2p = api.runCoach();
+  assert.equal(adv2p.recommendedCardId, 'KARO_10', `U dvoje treba baciti KARO_10 (čuva K♥-9 i A-K-8♠), dobijeno ${adv2p.recommendedCardId}`);
+  assert.equal(adv2p.text.includes('партнер'), false, `U dvoje savet NE sme pominjati partnera: ${adv2p.text}`);
+  assert.equal(adv2p.text.includes('Сигнал првог одбацивања'), false, `U dvoje NE sme slati signal prvog odbacivanja: ${adv2p.text}`);
+
+  // 2) U troje (sa partnerom): signal prvog odbacivanja i dalje radi (baca PIK_8 da pokaže Pik!)
+  api.setState(makeMatch({ handNumber: 20 }), makeDiscardHand(false), 'standard');
+  const adv3p = api.runCoach();
+  assert.equal(adv3p.recommendedCardId, 'PIK_8', `U troje treba pokazati najjaču boju (PIK_8), dobijeno ${adv3p.recommendedCardId}`);
+  assert.ok(adv3p.text.includes('Сигнал првог одбацивања'), adv3p.text);
+
+  // 3) Bot koji igra Sam (2 igrača) takođe NE šalje signal i čuva K♥-9 -> baca KARO_10 i shownSuit ostaje null
+  const hBot2p = makeDiscardHand(true);
+  hBot2p.declarer = 0;
+  hBot2p.turn = 1;
+  hBot2p.following = [true, true, false];
+  hBot2p.activePlayers = [0, 1];
+  hBot2p.currentTrick = [{ player: 0, card: card('TREF', 'A') }];
+  hBot2p.hands = [[card('TREF', 'K')], defCards.slice(), [card('TREF', '7')]];
+  api.setState(makeMatch({ handNumber: 21 }), hBot2p, 'standard');
+  api.runBotPlay(1);
+  assert.equal(api.getHand().currentTrick[1].card.id, 'KARO_10', 'Usamljeni bot treba da baci KARO_10 umesto signala iz PIK');
+  assert.equal(api.getHand().shownSuit[1], null, 'shownSuit se NE beleži u ruci sa 2 igrača');
+
+  // 4) KONTRA_ROUND kad si jedini pratilac (lone === true): Savetnik jasno prikazuje 2-igrača Sam statistiku + čist ENG prevod
+  const loneHand = [
+    card('PIK', 'A'), card('PIK', '8'),
+    card('KARO', 'A'), card('KARO', '9'),
+    card('TREF', '8'), card('TREF', '7'),
+    card('HERC', '10'), card('HERC', '9'), card('HERC', '8'), card('HERC', '7')
+  ];
+  const hKontraLone = {
+    phase: 'KONTRA_ROUND', dealer: 2, forehand: 0, declarer: 2, turn: 0, gameType: 'SANS',
+    isHandGame: false, isUnrefedPikTalon: false, kontraFactor: 1, kontraGiver: null, inviter: null,
+    originalTalon: [card('KARO', 'K'), card('KARO', '7')], bidHistory: [], callHistory: [],
+    bubbles: ['', '', ''], callOrder: [0, 1], callIndex: 2,
+    callDecisions: ['FOLLOW', 'PASS', null], following: [true, false, true], activePlayers: [0, 2],
+    currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0], trickLog: [], trickResolving: false,
+    playedCardIds: new Set(), voidSuits: Rules.createEmptyVoidSuits(),
+    shownSuit: { 0: null, 1: null, 2: null }, partnerExplainNote: '',
+    hands: [loneHand, [], []]
+  };
+  api.setState(makeMatch({ handNumber: 22 }), hKontraLone, 'standard');
+  const advLone = api.runCoach();
+  assert.ok(advLone.text.includes('Сам (2 играча):'), `Očekivan 2-igrača Sam prikaz, dobijeno: ${advLone.text}`);
+  const advLoneEng = api.toEng(advLone.text);
+  assert.ok(advLoneEng.includes('Solo (2 players):'), advLoneEng);
+  assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(advLoneEng), `Ostala ćirilica u ENG 2p KONTRA_ROUND savetu: ${advLoneEng}`);
+
+  // 5) OFFER_RESPONSE (TRICKS = 2): u dvoje prihvata (2 štiha = prolaz!), u troje odbija
+  const hOffer2p = {
+    ...makeDiscardHand(true),
+    phase: 'OFFER_RESPONSE',
+    turn: 0,
+    offer: { type: 'TRICKS', targetTricks: 2, openCards: false, respondents: [0], respIndex: 0 }
+  };
+  api.setState(makeMatch({ handNumber: 23 }), hOffer2p, 'standard');
+  const advOffer2p = api.runCoach();
+  assert.ok(advOffer2p.text.includes('Прихватам'), `U dvoje ponuda od 2 štiha treba da se prihvati: ${advOffer2p.text}`);
+
+  const hOffer3p = {
+    ...makeDiscardHand(false),
+    phase: 'OFFER_RESPONSE',
+    turn: 0,
+    offer: { type: 'TRICKS', targetTricks: 2, openCards: false, respondents: [0, 1], respIndex: 0 }
+  };
+  api.setState(makeMatch({ handNumber: 23 }), hOffer3p, 'standard');
+  const advOffer3p = api.runCoach();
+  assert.ok(advOffer3p.text.includes('Одбијам'), `U troje ponuda od 2 štiha treba da se odbije: ${advOffer3p.text}`);
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);
