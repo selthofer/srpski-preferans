@@ -1280,5 +1280,189 @@ test('Windows Chrome bez sr/hr/bs glasova koristi rezervni glas (ne ćuti), uput
   assert.equal('voicePlayers' in solo, false);
 });
 
+// ---------------------------------------------------------------------------
+// 11. REGRESIJA RUKE #39: iPREF ISTINITA LICITACIJA, SANS 2p/3p MC I POLAZ
+// ---------------------------------------------------------------------------
+test('Regresija ruke #39: tačna iPREF istinita licitacija, estimateSansPower, 2p vs 3p Sans MC i siguran polaz Hard bota', () => {
+  // 1) Tačna iPREF Dodatak pravila za hasTruthfulSuitStrength
+  assert.equal(Rules.hasTruthfulSuitStrength([
+    card('HERC', 'A'), card('HERC', '10'), card('HERC', '9'), card('HERC', '7')
+  ], 'HERC'), false, 'Golo A-10-9-7 bez bočne podrške NIJE dobra boja');
+  assert.equal(Rules.hasTruthfulSuitStrength([
+    card('HERC', 'Q'), card('HERC', 'J'), card('HERC', '9'), card('HERC', '8')
+  ], 'HERC'), false, 'Golo Q-J-9-8 bez bočne podrške NIJE dobra boja');
+  // Jovan iz ruke #39: Q-J-9-8♥ + A♠ K♠ 10♠ -> jeste dobra
+  assert.equal(Rules.hasTruthfulSuitStrength([
+    card('PIK', '10'), card('PIK', 'K'), card('PIK', 'A'),
+    card('KARO', '8'), card('KARO', 'Q'), card('TREF', '7'),
+    card('HERC', '8'), card('HERC', '9'), card('HERC', 'J'), card('HERC', 'Q')
+  ], 'HERC'), true, 'Q-J-9-8♥ uz A♠ i K♠ sa strane JESTE dobra boja (iPREF Dodatak)');
+  // Q-x-x-x uz još jednu dobru boju od 4 karte -> jeste dobra
+  assert.equal(Rules.hasTruthfulSuitStrength([
+    card('HERC', 'Q'), card('HERC', '9'), card('HERC', '8'), card('HERC', '7'),
+    card('PIK', 'A'), card('PIK', 'K'), card('PIK', '9'), card('PIK', '7')
+  ], 'HERC'), true, 'Q-x-x-x uz drugu dobru boju od 4 karte (A-K-9-7) JESTE dobra boja');
+  // J-10-9-8 bez A/K/Q u boji ne prolazi ni uz A i K sa strane
+  assert.equal(Rules.hasTruthfulSuitStrength([
+    card('HERC', 'J'), card('HERC', '10'), card('HERC', '9'), card('HERC', '8'),
+    card('PIK', 'A'), card('KARO', 'K')
+  ], 'HERC'), false, 'J-10-9-8 bez A/K/Q u boji NIJE dobra ni uz A i K sa strane');
+  // Svakih 5 karata je dobro
+  assert.equal(Rules.hasTruthfulSuitStrength([
+    card('TREF', '7'), card('TREF', '8'), card('TREF', '9'), card('TREF', '10'), card('TREF', 'J')
+  ], 'TREF'), true, 'Svakih 5 karata je dobra boja (iPREF Dodatak)');
+
+  // 2) estimateSansPower razlikuje pravu Sans ruku od slabog 2A+2K minimuma
+  const tiHand39 = [
+    card('PIK', 'Q'),
+    card('KARO', '7'), card('KARO', '9'), card('KARO', '10'), card('KARO', 'K'), card('KARO', 'A'),
+    card('TREF', '9'), card('TREF', 'Q'), card('TREF', 'K'),
+    card('HERC', 'A')
+  ];
+  const weak2A2K = [
+    card('PIK', 'A'), card('PIK', '7'),
+    card('HERC', 'A'), card('HERC', '8'), card('HERC', '9'),
+    card('KARO', 'K'), card('KARO', '9'),
+    card('TREF', 'K'), card('TREF', '8'), card('TREF', '10')
+  ];
+  assert.ok(Rules.estimateSansPower(tiHand39) >= 6.4, `Očekivano >= 6.4 za pravu Sans ruku, dobijeno ${Rules.estimateSansPower(tiHand39)}`);
+  assert.ok(Rules.estimateSansPower(weak2A2K) < 4.5, `Očekivano < 4.5 za slab 2A+2K, dobijeno ${Rules.estimateSansPower(weak2A2K)}`);
+
+  // 3) VM sandbox za stvarni kod iz index.html
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => ({
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {} }, dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { return c; }, textContent: '', innerHTML: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 1280,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__h39 = {
+      setHand(m, h, diff) { match = m; hand = h; soloAssistConfig.botDifficulty = diff || 'hard'; },
+      simDef: (cards, game, trials, seat, solo2p) => mcSimulateAsDefender(cards, game, trials, seat, solo2p),
+      runBotPlay(p) {
+        let picked = null;
+        const orig = playCard;
+        playCard = (pl, cid) => { picked = { player: pl, cardId: cid }; };
+        try { botPlayCard(p); } finally { playCard = orig; }
+        return picked;
+      },
+      runBotKontra(p) {
+        let picked = null;
+        const orig = handleKontraRoundAction;
+        handleKontraRoundAction = (pl, act) => { picked = { player: pl, action: act }; };
+        try { botKontraRound(p); } finally { handleKontraRoundAction = orig; }
+        return picked;
+      },
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__h39;
+
+  const milan39 = [
+    card('PIK', '8'), card('PIK', 'J'),
+    card('KARO', 'J'),
+    card('TREF', '8'), card('TREF', '10'), card('TREF', 'J'), card('TREF', 'A'),
+    card('HERC', '7'), card('HERC', '10'), card('HERC', 'K')
+  ];
+  const jovan39 = [
+    card('PIK', '10'), card('PIK', 'K'), card('PIK', 'A'),
+    card('KARO', '8'), card('KARO', 'Q'),
+    card('TREF', '7'),
+    card('HERC', '8'), card('HERC', '9'), card('HERC', 'J'), card('HERC', 'Q')
+  ];
+  const twoAcesCtrl = [
+    card('PIK', 'A'), card('PIK', '8'),
+    card('KARO', '8'), card('KARO', '9'),
+    card('TREF', 'A'), card('TREF', '8'), card('TREF', '7'),
+    card('HERC', '9'), card('HERC', '8'), card('HERC', '7')
+  ];
+  const m = makeMatch({ handNumber: 39 });
+  const talon39 = [card('KARO', 'A'), card('KARO', '7')];
+  const baseHand = {
+    phase: 'PLAYING', dealer: 2, forehand: 0, declarer: 0, gameType: 'SANS',
+    isHandGame: false, isUnrefedPikTalon: false, kontraFactor: 1, kontraGiver: null, inviter: null,
+    originalTalon: talon39, bidHistory: [], callHistory: [],
+    callOrder: [1, 2], callIndex: 1, following: [true, true, false],
+    activePlayers: [0, 1], currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0],
+    playedCardIds: new Set(), voidSuits: Rules.createEmptyVoidSuits(),
+    shownSuit: { 0: null, 1: null, 2: null }, kontraLeadSuit: null,
+    hands: [tiHand39, milan39, jovan39]
+  };
+  api.setHand(m, baseHand, 'hard');
+
+  // A) Milan na Sansu iz ruke #39 ne sme dobijati naduvan probBreak (ranije 62–65%)
+  const sim3Milan = api.simDef(milan39, 'SANS', 100, 1, false);
+  assert.ok(sim3Milan.probBreak < 48, `Milan na Sansu ne sme imati naduvan probBreak, dobijeno ${sim3Milan.probBreak}%`);
+
+  // B) Kontrola: dva sigurna keca -> sim2 >= 90% i botKontraRound bira SAM (ne ZOVEM)
+  const hTwoAces = { ...baseHand, phase: 'KONTRA_ROUND', hands: [tiHand39, twoAcesCtrl, jovan39] };
+  api.setHand(m, hTwoAces, 'standard');
+  const sim2TwoAces = api.simDef(twoAcesCtrl, 'SANS', 80, 1, true);
+  assert.ok(sim2TwoAces.probTwoTricks >= 90, `Dva keca na Sansu (2p SAM) moraju imati ≥90% za 2 štiha, dobijeno ${sim2TwoAces.probTwoTricks}%`);
+  const krRes = api.runBotKontra(1);
+  assert.equal(krRes.action, 'SAM', `Sa dva keca bot treba da igra SAM, dobijeno ${krRes.action}`);
+
+  // C) Drugi pratilac (mySeat = 2) u Sansu — proverava ispravan redosled sedenja za oba režima (3p i 2p)
+  const hDef2 = { ...baseHand, activePlayers: [0, 1, 2], following: [true, true, true] };
+  api.setHand(m, hDef2, 'standard');
+  const s3d2 = api.simDef(jovan39, 'SANS', 60, 2, false);
+  const s2d2 = api.simDef(jovan39, 'SANS', 60, 2, true);
+  assert.ok(s3d2.avgMyTricks >= 0 && s3d2.avgMyTricks <= 10);
+  assert.ok(s2d2.avgMyTricks >= 0 && s2d2.avgMyTricks <= 10);
+
+  // D) Hard bot na štihu #1 u Sansu (SAM protiv talona A♦ 7♦) NE sme da krene goli KARO_J ni HERC_K; bira TREF/PIK
+  api.setHand(m, baseHand, 'hard');
+  for (let i = 0; i < 10; i++) {
+    const play = api.runBotPlay(1);
+    assert.notEqual(play.cardId, 'KARO_J', `Pokušaj #${i + 1}: Hard bot NE sme da krene goli KARO_J u kupljeni A♦ 7♦!`);
+    assert.notEqual(play.cardId, 'HERC_K', `Pokušaj #${i + 1}: Hard bot NE sme da ruši K♥ na štihu #1!`);
+    assert.ok(play.cardId.startsWith('TREF_') || play.cardId.startsWith('PIK_'), `Pokušaj #${i + 1}: Hard bot treba da krene sigurnu TREF ili PIK kartu, dobijeno ${play.cardId}`);
+  }
+
+  // E) ENG prevod za ažurirane tekstove pravila i savetnika bez ostataka ćirilice
+  const coachPassSr = 'Препорука: „Даље“. По iPREF правилу истините лицитације са 3–4 карте треба A-K, A-Q, A-J или K-Q на челу (или 4 карте уз A и K са стране / још једну добру боју од 4–5 карата), односно било којих 5 карата — немој доводити саиграча у заблуду.';
+  const coachPassEng = api.toEng(coachPassSr);
+  assert.ok(coachPassEng.includes('By iPREF truthful bidding rules'), `ENG prevod saveta nije uspeo: ${coachPassEng}`);
+  assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(coachPassEng), `Ostala ćirilica u ENG savetu: ${coachPassEng}`);
+
+  const samZovemSr = 'Симулација: сам ~2.1 шт. (≥2 штиха: 70%), са партнером 4+ шт.: 45%. Препорука: „Сам“.';
+  const samZovemEng = api.toEng(samZovemSr);
+  assert.ok(samZovemEng.includes('solo ~2.1 tr. (≥2 tricks: 70%), with partner 4+ tr.: 45%'), samZovemEng);
+  assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(samZovemEng), `Ostala ćirilica u ENG sam/zovem: ${samZovemEng}`);
+
+  const kontraZovemSr = 'Симулација за 5 штихова заједно: 30%. Сам (≥2 штиха: 62%), са партнером 4+ шт.: 71% — препорука: „Зовем“.';
+  const kontraZovemEng = api.toEng(kontraZovemSr);
+  assert.ok(kontraZovemEng.includes('Solo (≥2 tricks: 62%), with partner 4+ tr.: 71%'), kontraZovemEng);
+  assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(kontraZovemEng), `Ostala ćirilica u ENG kontra/zovem: ${kontraZovemEng}`);
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

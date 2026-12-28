@@ -888,7 +888,7 @@
         <div class="bg-indigo-950/50 border border-indigo-700/50 rounded-xl p-3 space-y-1.5">
           <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Кључна правила из iPREF Додатка</div>
           <ul class="list-disc pl-4 space-y-1 text-[11px] sm:text-xs text-indigo-100/90">
-            <li><strong>Истинита лицитација:</strong> боја се лицитира само са бар 3 добре карте (мин. <code>A-J-x</code> или <code>K-Q-x</code>; <code>A-10-9</code> и <code>K-J-x</code> нису добре), односно <code>A-x-x-x-x</code> са 5 карата.</li>
+            <li><strong>Истинита лицитација:</strong> са 3 или 4 карте боја је добра уз <code>A-K</code>, <code>A-Q</code>, <code>A-J</code> или <code>K-Q</code> на челу (<code>A-10-9</code>, <code>K-J-x</code> и голо <code>A-x-x-x</code> нису добре). Са 4 карте (<code>Q/K/A-x-x-x</code>) добра је и уз <code>A</code> и <code>K</code> са стране или уз још једну добру боју од 4–5 карата. Сваких 5 карата је добро.</li>
             <li><strong>Довољан резон за праћење:</strong> првом пратиоцу треба бар 2 резона (адутски штих или бочни <code>A</code> / <code>K-x</code>; 4+ карата = пола резона осим у Сансу или ако је купљена мања карта). Другом пратиоцу, кад први прати, треба 3 резона, 2 адутска штиха или 1 адут + <code>A</code> (у Сансу 2). Без адута: мин. 2 кратка кеца.</li>
             <li><strong>Полази и сигнали:</strong> на Сансу, кад партнер зове или да контру без своје лицитације, полази се из <strong>трефа (♣)</strong> на Зовем, односно <strong>пика (♠)</strong> на Контру (највећом ако имаш &lt; 3 карте). Полази се у купљену боју из талона, враћа се боја контраша, а првим одбацивањем показује се своја јака боја.</li>
           </ul>
@@ -2991,21 +2991,31 @@
         declareGame(suit);
       }
 
+      function shouldChooseZovemOverSam(sim2, sim3) {
+        return (
+          (sim2.probTwoTricks < 72 && sim3.probFourCombined >= sim2.probTwoTricks + 5) ||
+          (sim2.probTwoTricks < 58 && sim3.probFourCombined >= 48)
+        );
+      }
+
       function botFollowStatement(p) {
         const prof = getBotDifficultyProfile();
         const cards = hand.hands[p];
         const firstPassed = hand.callIndex === 1 && !hand.following[hand.callOrder[0]];
         const firstFollowed = hand.callIndex === 1 && hand.following[hand.callOrder[0]];
         const rezon = evaluateFollowRezoni(cards, hand.gameType, p, firstFollowed);
-        const sim = mcSimulateAsDefender(cards, hand.gameType, prof.defTrials, p);
+        const sim3 = mcSimulateAsDefender(cards, hand.gameType, prof.defTrials, p, false);
         const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
 
         if (firstPassed) {
-          if (canKontra && hand.gameType !== 'BETL' && sim.probBreak >= prof.kontraProbThreshold && sim.avgMyTricks >= 2.6) {
+          const sim2 = mcSimulateAsDefender(cards, hand.gameType, Math.max(30, Math.round(prof.defTrials * 0.75)), p, true);
+          if (canKontra && hand.gameType !== 'BETL' && sim3.probBreak >= prof.kontraProbThreshold && sim3.avgMyTricks >= 2.6) {
             handleFollowStatement(p, 'KONTRA');
-          } else if (sim.probTwoTricks >= 66 || sim.avgMyTricks >= 2.35) {
+          } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3) && sim3.probFourCombined >= 52) {
+            handleFollowStatement(p, 'ZOVEM');
+          } else if (sim2.probTwoTricks >= 66 || sim2.avgMyTricks >= 2.35) {
             handleFollowStatement(p, Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon) ? 'SAM' : 'MOZE');
-          } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && (sim.probTwoTricks >= 44 || sim.probFourCombined >= 52)) {
+          } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && sim3.probFourCombined >= 52) {
             handleFollowStatement(p, 'ZOVEM');
           } else {
             handleFollowStatement(p, 'PASS');
@@ -3013,25 +3023,28 @@
           return;
         }
         // Strictly respect iPREF rezon rules when following
-        const shouldFollow = rezon.hasValidRezon && (sim.probTwoTricks >= 46 || sim.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5);
+        const shouldFollow = rezon.hasValidRezon && (sim3.probTwoTricks >= 46 || sim3.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5);
         handleFollowStatement(p, shouldFollow ? 'FOLLOW' : 'PASS');
       }
 
       function botKontraRound(p) {
         const prof = getBotDifficultyProfile();
         const cards = hand.hands[p];
-        const sim = mcSimulateAsDefender(cards, hand.gameType, prof.defTrials, p);
+        const sim3 = mcSimulateAsDefender(cards, hand.gameType, prof.defTrials, p, false);
         const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
         const followersCount = hand.callOrder.filter(x => hand.following[x]).length;
         const lone = followersCount === 1 && Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
 
-        if (canKontra && sim.probBreak >= prof.kontraProbThreshold && (hand.gameType === 'BETL' || sim.avgMyTricks >= 2.6)) {
+        if (canKontra && sim3.probBreak >= prof.kontraProbThreshold && (hand.gameType === 'BETL' || sim3.avgMyTricks >= 2.6)) {
           handleKontraRoundAction(p, 'KONTRA');
           return;
         }
-        if (lone && Rules.canUseZovem(hand.isUnrefedPikTalon) && sim.probTwoTricks < 64) {
-          handleKontraRoundAction(p, 'ZOVEM');
-          return;
+        if (lone) {
+          const sim2 = mcSimulateAsDefender(cards, hand.gameType, Math.max(30, Math.round(prof.defTrials * 0.75)), p, true);
+          if (Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3)) {
+            handleKontraRoundAction(p, 'ZOVEM');
+            return;
+          }
         }
         handleKontraRoundAction(p, lone ? 'SAM' : 'MOZE');
       }
@@ -3052,20 +3065,45 @@
       }
 
       // Helper: choose best opening lead in Sans (longest strong honor suit, e.g. K-Q-J-9)
-      function chooseSansLead(legal) {
+      function chooseSansLead(legal, opts = {}) {
+        const { isDeclarer = false, boughtSuits = null, playedBySuit = null } = opts || {};
         let bestSuit = null;
-        let bestScore = -1;
+        let bestScore = -Infinity;
         for (const s of SUITS) {
           const sc = legal.filter(c => c.suit === s).sort((a, b) => b.value - a.value);
           if (sc.length === 0) continue;
           const honors = sc.filter(c => c.value >= 4).length; // J/Q/K/A
           const topSeq = (sc.length >= 2 && sc[0].value - sc[1].value === 1 && sc[0].value >= 4) ? 2.0 : 0;
           const hasA = sc.some(c => c.rank === 'A') ? 1.2 : 0;
-          const score = sc.length * 1.4 + honors * 1.1 + topSeq + hasA;
+          const hasK = sc.some(c => c.rank === 'K');
+          const hasQ = sc.some(c => c.rank === 'Q');
+          let masterBonus = 0;
+          if (isDeclarer && playedBySuit && playedBySuit[s]) {
+            let isMaster = true;
+            for (let v = sc[0].value + 1; v <= 7; v++) {
+              if (!playedBySuit[s].has(v)) { isMaster = false; break; }
+            }
+            if (isMaster) masterBonus = 3.5 + sc.length * 1.2;
+          }
+          const longRunBonus = (isDeclarer && sc.length >= 4 && (hasA > 0 || (hasK && hasQ))) ? 4.0 : 0;
+          const boughtPenalty = (!isDeclarer && Array.isArray(boughtSuits) && boughtSuits.includes(s) && sc.length <= 2 && hasA === 0) ? -5.0 : 0;
+          const score = sc.length * 1.4 + honors * 1.1 + topSeq + hasA + masterBonus + longRunBonus + boughtPenalty;
           if (score > bestScore) { bestScore = score; bestSuit = s; }
         }
         const suitCards = legal.filter(c => c.suit === bestSuit).sort((a, b) => b.value - a.value);
         return suitCards[0];
+      }
+
+      function filterSafeSansDefenderLeads(legal, isDeclarer) {
+        if (hand.currentTrick.length !== 0 || hand.gameType !== 'SANS' || isDeclarer) return legal;
+        if (hand.isHandGame || !Array.isArray(hand.originalTalon) || hand.originalTalon.length === 0) return legal;
+        const boughtSuits = new Set(hand.originalTalon.map(c => c.suit));
+        const safe = legal.filter(c => {
+          if (!boughtSuits.has(c.suit)) return true;
+          const sc = legal.filter(x => x.suit === c.suit);
+          return sc.length >= 3 || sc.some(x => x.rank === 'A');
+        });
+        return safe.length > 0 ? safe : legal;
       }
 
       function botPlayCard(p) {
@@ -3130,7 +3168,10 @@
               const inKSuit = legal.filter(c => c.suit === hand.kontraLeadSuit).sort((a, b) => b.value - a.value);
               if (inKSuit.length > 0) picked = inKSuit[0];
             }
-            chosen = picked || chooseSansLead(legal);
+            const boughtSuits = (!isDeclarer && !hand.isHandGame && Array.isArray(hand.originalTalon) && hand.originalTalon.length > 0)
+              ? [...new Set(hand.originalTalon.map(c => c.suit))]
+              : null;
+            chosen = picked || chooseSansLead(legal, { isDeclarer, boughtSuits });
           } else if (isDeclarer && trump) {
             const trumps = legal.filter(c => c.suit === trump).sort((a, b) => b.value - a.value);
             chosen = trumps.length >= 2 ? trumps[0] : [...legal].sort((a, b) => b.value - a.value)[0];
@@ -3268,7 +3309,8 @@
             }
           }
           if (!mandatoryLead && !obviousFollow) {
-            const mcBest = mcSimulateCardChoice(hand.hands[p], legal, prof.playMcTrials, p);
+            const mcLegal = filterSafeSansDefenderLeads(legal, isDeclarer);
+            const mcBest = mcSimulateCardChoice(hand.hands[p], mcLegal, prof.playMcTrials, p);
             if (mcBest && mcBest.card && legal.some(c => c.id === mcBest.card.id)) {
               chosen = mcBest.card;
             }
@@ -3311,12 +3353,25 @@
         const lowestDump = () => {
           const nonTr = trump ? legal.filter(c => c.suit !== trump) : legal;
           const pool = nonTr.length > 0 ? nonTr : legal;
+          if (!trump && !isBetl) {
+            const suitCounts = {};
+            for (const s of SUITS) suitCounts[s] = legal.filter(c => c.suit === s).length;
+            return pool.reduce((a, b) => {
+              const sa = a.value + (suitCounts[a.suit] >= 4 ? 3 : 0);
+              const sb = b.value + (suitCounts[b.suit] >= 4 ? 3 : 0);
+              return sa < sb ? a : b;
+            });
+          }
           return pool.reduce((a, b) => a.value < b.value ? a : b);
         };
 
         if (trick.length === 0) {
           if (!trump && !isBetl) {
-            return chooseSansLead(legal);
+            return chooseSansLead(legal, {
+              isDeclarer,
+              boughtSuits: ctx && ctx.boughtSuits,
+              playedBySuit: ctx && ctx.playedBySuit
+            });
           }
           if (isDeclarer && trump) {
             const tr = legal.filter(c => c.suit === trump);
@@ -3398,15 +3453,26 @@
           return [...decl12].sort((a, b) => b.value - a.value).slice(2);
         }
         // In trump/sans: prefer discarding low cards from short weak non-trump suits (creating voids for ruffing)
+        // In Sans: also protect long suits led by A or K-Q (running winners)
         const suitCounts = {};
-        for (const s of SUITS) suitCounts[s] = decl12.filter(c => c.suit === s).length;
+        const suitHasTop = {};
+        for (const s of SUITS) {
+          const sc = decl12.filter(c => c.suit === s);
+          suitCounts[s] = sc.length;
+          suitHasTop[s] = sc.some(c => c.rank === 'A') || (sc.some(c => c.rank === 'K') && sc.some(c => c.rank === 'Q'));
+        }
         const scored = decl12.map(c => {
           let keepScore = c.value;
           if (c.suit === trump) keepScore += 100;
           if (c.rank === 'A') keepScore += 40;
           if (c.rank === 'K' && suitCounts[c.suit] >= 2) keepScore += 18;
-          // Prefer voiding 1-2 card weak non-trump suits in trump games
-          if (trump && c.suit !== trump && suitCounts[c.suit] <= 2 && c.value <= 4) keepScore -= 6;
+          if (!trump && !isBetl) {
+            if (c.rank === 'Q' && suitCounts[c.suit] >= 3) keepScore += 8;
+            if (suitCounts[c.suit] >= 4 && suitHasTop[c.suit]) keepScore += (suitCounts[c.suit] - 2) * 9;
+          } else if (trump && c.suit !== trump && suitCounts[c.suit] <= 2 && c.value <= 4) {
+            // Prefer voiding 1-2 card weak non-trump suits in trump games
+            keepScore -= 6;
+          }
           return { c, keepScore };
         });
         scored.sort((a, b) => a.keepScore - b.keepScore);
@@ -3416,7 +3482,11 @@
       function isRealisticDeclarerHand(decl10, gameId, relaxed = false) {
         const trump = GAME_TYPES[gameId].trump;
         if (gameId === 'BETL') return relaxed ? true : hasTruthfulBetlShape(decl10);
-        if (gameId === 'SANS') return relaxed ? decl10.filter(c => c.rank === 'A').length >= 2 : hasTruthfulSansShape(decl10);
+        if (gameId === 'SANS') {
+          const power = Rules.estimateSansPower(decl10);
+          if (relaxed) return decl10.filter(c => c.rank === 'A').length >= 2 && power >= 5.0;
+          return hasTruthfulSansShape(decl10) && power >= 6.0;
+        }
         const tr = decl10.filter(c => c.suit === trump);
         if (relaxed) return tr.length >= 2;
         if (!hasTruthfulSuitStrength(decl10, trump)) return false;
@@ -3424,24 +3494,38 @@
         return (tr.length >= 4 || (tr.length === 3 && sideAK >= 2)) && evaluateSuitStrength(decl10, trump) >= 6.4;
       }
 
-      function mcSimulateAsDefender(myCards10, gameId, trials = 65, mySeat = 0) {
+      function mcSimulateAsDefender(myCards10, gameId, trials = 65, mySeat = 0, soloTwoPlayer = false) {
         const trump = GAME_TYPES[gameId].trump;
         const isBetl = gameId === 'BETL';
+        const isSans = gameId === 'SANS';
         const myIds = new Set(myCards10.map(c => c.id));
         const knownTalon = (hand && !hand.isHandGame && hand.originalTalon && hand.originalTalon.length === 2)
           ? hand.originalTalon.filter(c => !myIds.has(c.id))
           : [];
         const knownTalonIds = new Set(knownTalon.map(c => c.id));
+        const boughtSuits = knownTalon.length > 0 ? [...new Set(knownTalon.map(c => c.suit))] : null;
         const unseen = mcFullDeck().filter(c => !myIds.has(c.id) && !knownTalonIds.has(c.id));
         let myTotal = 0, myPass2 = 0, defBreak5 = 0, def4 = 0;
 
+        // Sim seats: 0 = declarer, 1 = first defender (right of declarer), 2 = second defender (left of declarer)
         const declSeat = hand ? hand.declarer : 2;
-        const realLeader = gameId === 'SANS' ? ((declSeat + 2) % 3) : (hand ? hand.forehand : 0);
-        const simInitialLeader = (realLeader === mySeat) ? 0 : (realLeader === declSeat ? 2 : 1);
+        const firstDefSeat = (declSeat + 1) % 3;
+        const mySimSeat = (mySeat === firstDefSeat) ? 1 : 2;
+        const otherSimSeat = mySimSeat === 1 ? 2 : 1;
+        const active = soloTwoPlayer ? [0, mySimSeat] : [0, 1, 2];
+
+        let simInitialLeader;
+        if (isSans) {
+          simInitialLeader = soloTwoPlayer ? mySimSeat : 2;
+        } else {
+          const fh = hand ? hand.forehand : 0;
+          simInitialLeader = fh === declSeat ? 0 : (fh === firstDefSeat ? 1 : 2);
+          while (!active.includes(simInitialLeader)) simInitialLeader = (simInitialLeader + 1) % 3;
+        }
 
         // Conditioned rejection sampling: simulate ONLY realistic declarer hands for the declared contract!
         const sampledDeals = [];
-        const maxAttempts = trials * 14;
+        const maxAttempts = trials * 24;
         for (let a = 0; a < maxAttempts && sampledDeals.length < trials; a++) {
           const pool = mcShuffle([...unseen]);
           let decl10, otherDef10;
@@ -3457,8 +3541,8 @@
             decl10 = mcSmartDiscard(decl12, gameId);
             otherDef10 = pool.slice(12, 22);
           }
-          const relaxed = a > trials * 9;
-          if (isRealisticDeclarerHand(decl10, gameId, relaxed) || a > trials * 12) {
+          const relaxed = a > trials * 14;
+          if (isRealisticDeclarerHand(decl10, gameId, relaxed) || a > trials * 20) {
             sampledDeals.push([decl10, otherDef10]);
           }
         }
@@ -3466,20 +3550,27 @@
         const effectiveTrials = Math.max(1, sampledDeals.length);
         for (let t = 0; t < sampledDeals.length; t++) {
           const [decl10, otherDef10] = sampledDeals[t];
-          const hands = [[...myCards10], [...otherDef10], [...decl10]];
+          const hands = [[], [], []];
+          hands[0] = [...decl10];
+          hands[mySimSeat] = [...myCards10];
+          hands[otherSimSeat] = [...otherDef10];
+          const playedBySuit = isSans ? { PIK: new Set(), KARO: new Set(), HERC: new Set(), TREF: new Set() } : null;
+          const rollCtx = { declarer: 0, activeCount: active.length, declVoidSuits: [], boughtSuits, playedBySuit };
           let leader = simInitialLeader;
           let tMy = 0, tDecl = 0;
           for (let k = 0; k < 10; k++) {
             const trick = [];
-            for (let step = 0; step < 3; step++) {
-              const p = (leader + step) % 3;
-              const c = mcPickCard(hands[p], trick, trump, p === 2, isBetl);
+            const idxL = active.indexOf(leader);
+            for (let step = 0; step < active.length; step++) {
+              const p = active[(idxL + step) % active.length];
+              const c = mcPickCard(hands[p], trick, trump, p === 0, isBetl, rollCtx);
               hands[p] = hands[p].filter(x => x.id !== c.id);
               trick.push({ player: p, card: c });
+              if (playedBySuit) playedBySuit[c.suit].add(c.value);
             }
             leader = determineTrickWinner(trick, trump);
-            if (leader === 0) tMy++;
-            if (leader === 2) tDecl++;
+            if (leader === mySimSeat) tMy++;
+            if (leader === 0) tDecl++;
           }
           myTotal += tMy;
           if (tMy >= 2) myPass2++;
@@ -3497,6 +3588,7 @@
       function mcSimulateCardChoice(myCards, legalCards, trialsPerCard = 28, seat = 0) {
         const trump = GAME_TYPES[hand.gameType].trump;
         const isBetl = hand.gameType === 'BETL';
+        const isSans = hand.gameType === 'SANS';
         const isDeclarer = hand.declarer === seat;
         const active = hand.activePlayers;
         const knownIds = new Set([...myCards.map(c => c.id), ...hand.playedCardIds]);
@@ -3511,7 +3603,27 @@
         for (const p of otherSeats) needBySeat[p] = hand.hands[p].length;
         const voidSuits = hand.voidSuits || Rules.createEmptyVoidSuits();
         const declVoidSuits = Array.isArray(voidSuits[hand.declarer]) ? voidSuits[hand.declarer] : [];
-        const rollCtx = { declarer: hand.declarer, activeCount: active.length, declVoidSuits };
+        const boughtSuits = (!isDeclarer && !hand.isHandGame && Array.isArray(hand.originalTalon) && hand.originalTalon.length > 0)
+          ? [...new Set(hand.originalTalon.map(c => c.suit))]
+          : null;
+
+        let basePlayedBySuit = null;
+        if (isSans) {
+          basePlayedBySuit = { PIK: new Set(), KARO: new Set(), HERC: new Set(), TREF: new Set() };
+          if (hand.playedCardIds) {
+            for (const cid of hand.playedCardIds) {
+              const sep = cid.indexOf('_');
+              if (sep > 0) {
+                const s = cid.slice(0, sep);
+                const r = cid.slice(sep + 1);
+                if (basePlayedBySuit[s] && RANK_VAL[r] !== undefined) basePlayedBySuit[s].add(RANK_VAL[r]);
+              }
+            }
+          }
+          for (const tr of hand.currentTrick) {
+            if (basePlayedBySuit[tr.card.suit]) basePlayedBySuit[tr.card.suit].add(tr.card.value);
+          }
+        }
 
         // Javna informacija iz otkrivenog talona: drugi pratilac NIKAD ne može imati karte koje je odigravač uzeo iz talona
         const forbiddenIdsBySeat = {};
@@ -3525,22 +3637,54 @@
         // Common Random Numbers (CRN): generiši `trialsPerCard` uslovljenih deljenja JEDNOM,
         // pa svaku legalnu kartu testiraj na ISTIH `trialsPerCard` deljenja (eliminiše MC šum!).
         const sampledDeals = [];
-        for (let t = 0; t < trialsPerCard; t++) {
-          sampledDeals.push(Rules.sampleConditionedHands({
-            unseen,
-            otherSeats,
-            needBySeat,
-            voidSuits,
-            forbiddenIdsBySeat
-          }));
+        const useTrick1DeclCond = (
+          !isDeclarer && !isBetl && hand.trickNumber === 1 && hand.currentTrick.length === 0 &&
+          !hand.isHandGame && Array.isArray(hand.originalTalon) && hand.originalTalon.length === 2 &&
+          otherSeats.length === 2 && needBySeat[hand.declarer] === 10
+        );
+        const knownTalon1 = useTrick1DeclCond ? hand.originalTalon.filter(c => !knownIds.has(c.id)) : [];
+        if (useTrick1DeclCond && knownTalon1.length === 2) {
+          const talonIds1 = new Set(knownTalon1.map(c => c.id));
+          const unseenNoTalon = unseen.filter(c => !talonIds1.has(c.id));
+          const otherDefSeat = otherSeats.find(p => p !== hand.declarer);
+          for (let t = 0; t < trialsPerCard; t++) {
+            let deal = null;
+            for (let a = 0; a < 20; a++) {
+              const pool = mcShuffle([...unseenNoTalon]);
+              const decl10 = mcSmartDiscard([...pool.slice(0, 10), ...knownTalon1], hand.gameType);
+              if (isRealisticDeclarerHand(decl10, hand.gameType, a >= 12) || a === 19) {
+                deal = {};
+                deal[hand.declarer] = decl10;
+                deal[otherDefSeat] = pool.slice(10, 20);
+                break;
+              }
+            }
+            sampledDeals.push(deal);
+          }
+        } else {
+          for (let t = 0; t < trialsPerCard; t++) {
+            sampledDeals.push(Rules.sampleConditionedHands({
+              unseen,
+              otherSeats,
+              needBySeat,
+              voidSuits,
+              forbiddenIdsBySeat
+            }));
+          }
         }
+
+        const alreadyWonMe = (hand.tricksWon && hand.tricksWon[seat]) ? hand.tricksWon[seat] : 0;
+        const alreadyWonSide = hand.tricksWon
+          ? (isDeclarer ? hand.tricksWon[seat] : active.filter(p => p !== hand.declarer).reduce((s, p) => s + (hand.tricksWon[p] || 0), 0))
+          : 0;
 
         let bestCard = legalCards[0];
         let bestScore = (isBetl && isDeclarer) ? Infinity : -Infinity;
-        let bestAvg = 0;
+        let bestAvgTricks = 0;
 
         for (const cand of legalCards) {
-          let sum = 0;
+          let sumUtility = 0;
+          let sumTricks = 0;
           for (let t = 0; t < sampledDeals.length; t++) {
             const deal = sampledDeals[t];
             const simHands = [[], [], []];
@@ -3548,6 +3692,15 @@
             for (const p of otherSeats) {
               simHands[p] = deal[p].slice();
             }
+            const playedBySuit = basePlayedBySuit ? {
+              PIK: new Set(basePlayedBySuit.PIK),
+              KARO: new Set(basePlayedBySuit.KARO),
+              HERC: new Set(basePlayedBySuit.HERC),
+              TREF: new Set(basePlayedBySuit.TREF)
+            } : null;
+            if (playedBySuit && playedBySuit[cand.suit]) playedBySuit[cand.suit].add(cand.value);
+            const rollCtx = { declarer: hand.declarer, activeCount: active.length, declVoidSuits, boughtSuits, playedBySuit };
+
             const simTrick = [...hand.currentTrick, { player: seat, card: cand }];
             let np = seat;
             while (simTrick.length < active.length) {
@@ -3556,9 +3709,11 @@
               const c = mcPickCard(simHands[np], simTrick, trump, np === hand.declarer, isBetl, rollCtx);
               simHands[np] = simHands[np].filter(x => x.id !== c.id);
               simTrick.push({ player: np, card: c });
+              if (playedBySuit) playedBySuit[c.suit].add(c.value);
             }
             let leader = determineTrickWinner(simTrick, trump);
             let sideTricks = (isDeclarer ? (leader === seat ? 1 : 0) : (leader !== hand.declarer ? 1 : 0));
+            let myTricks = leader === seat ? 1 : 0;
 
             for (let k = 1; k < remTricks; k++) {
               const tr = [];
@@ -3567,25 +3722,41 @@
                 const c = mcPickCard(simHands[p], tr, trump, p === hand.declarer, isBetl, rollCtx);
                 simHands[p] = simHands[p].filter(x => x.id !== c.id);
                 tr.push({ player: p, card: c });
+                if (playedBySuit) playedBySuit[c.suit].add(c.value);
                 p = (p + 1) % 3;
                 while (!hand.following[p]) p = (p + 1) % 3;
               }
               leader = determineTrickWinner(tr, trump);
               if (isDeclarer ? leader === seat : leader !== hand.declarer) sideTricks++;
+              if (leader === seat) myTricks++;
             }
-            sum += sideTricks;
+            const totalSide = alreadyWonSide + sideTricks;
+            const totalMe = alreadyWonMe + myTricks;
+            let utility;
+            if (isBetl) {
+              utility = isDeclarer
+                ? ((totalSide === 0 ? 10 : -10) - sideTricks)
+                : ((totalSide >= 1 ? 10 : 0) + sideTricks);
+            } else if (!isDeclarer && active.length === 2) {
+              utility = (totalMe >= 2 ? 6.0 : 0) + sideTricks;
+            } else {
+              utility = sideTricks;
+            }
+            sumUtility += utility;
+            sumTricks += sideTricks;
           }
-          const avg = sum / sampledDeals.length;
-          const isBetter = (isBetl && isDeclarer) ? (avg < bestScore - 1e-6) : (avg > bestScore + 1e-6);
-          const isTie = Math.abs(avg - bestScore) <= 1e-6;
+          const avgUtility = sumUtility / sampledDeals.length;
+          const avgTricks = sumTricks / sampledDeals.length;
+          const isBetter = (isBetl && isDeclarer) ? (avgUtility < bestScore - 1e-6) : (avgUtility > bestScore + 1e-6);
+          const isTie = Math.abs(avgUtility - bestScore) <= 1e-6;
           // Tie-breaker: kad su dve karte izjednačene, čuvaj adut i jaču kartu (igraj nižu vrednost)
           const tiePrefer = isTie && (
             (trump && cand.suit !== trump && bestCard.suit === trump) ||
             ((!trump || (cand.suit === trump) === (bestCard.suit === trump)) && cand.value < bestCard.value)
           );
-          if (isBetter || tiePrefer) { bestScore = avg; bestCard = cand; bestAvg = avg; }
+          if (isBetter || tiePrefer) { bestScore = avgUtility; bestCard = cand; bestAvgTricks = avgTricks; }
         }
-        return { card: bestCard, expectedRemaining: +bestAvg.toFixed(1) };
+        return { card: bestCard, expectedRemaining: +bestAvgTricks.toFixed(1) };
       }
 
       function getBeginnerAdvice() {
@@ -3643,7 +3814,7 @@
               const goalTxt = best.gameId === 'BETL' ? 'сигуран пролаз без штиха' : 'сигурних 6 штихова';
               res = { text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}), али је укупна рука преслаба/ризична за ${goalTxt} (симулација: ~${best.avgTricks} шт., пролаз ${best.winProb}%).`, partnerNote: '', recommendedCardId: null };
             } else {
-              res = { text: `Препорука: „Даље“. По правилу истините лицитације потребне су бар 3 добре карте у боји (мин. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата) — немој доводити саиграча у заблуду.`, partnerNote: '', recommendedCardId: null };
+              res = { text: `Препорука: „Даље“. По iPREF правилу истините лицитације са 3–4 карте треба A-K, A-Q, A-J или K-Q на челу (или 4 карте уз A и K са стране / још једну добру боју од 4–5 карата), односно било којих 5 карата — немој доводити саиграча у заблуду.`, partnerNote: '', recommendedCardId: null };
             }
           }
         } else if (hand.phase === 'IGRA_SUIT' && hand.turn === 0) {
@@ -3715,42 +3886,48 @@
           const firstFollowed = hand.callIndex === 1 && hand.following[hand.callOrder[0]];
           const firstPassed = hand.callIndex === 1 && !hand.following[hand.callOrder[0]];
           const rezon = evaluateFollowRezoni(myCards, hand.gameType, 0, firstFollowed);
-          const sim = mcSimulateAsDefender(myCards, hand.gameType, 55, 0);
+          const sim3 = mcSimulateAsDefender(myCards, hand.gameType, 55, 0, false);
           const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
           if (firstPassed) {
+            const sim2 = mcSimulateAsDefender(myCards, hand.gameType, 45, 0, true);
             let actionRec;
-            if (canKontra && hand.gameType !== 'BETL' && sim.probBreak >= 72 && sim.avgMyTricks >= 2.6) {
+            if (canKontra && hand.gameType !== 'BETL' && sim3.probBreak >= 72 && sim3.avgMyTricks >= 2.6) {
               actionRec = '„Контра (×2)“ (јак основ за пад одигравача)';
             } else if (hand.isUnrefedPikTalon) {
               actionRec = '„Не пратим“ или „Може“ (без контре се уписује рефе)';
-            } else if (sim.probTwoTricks >= 66 || sim.avgMyTricks >= 2.35) {
+            } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3) && sim3.probFourCombined >= 52) {
+              actionRec = '„Зовем“ (тражиш помоћ партнера за 4 штиха)';
+            } else if (sim2.probTwoTricks >= 66 || sim2.avgMyTricks >= 2.35) {
               actionRec = '„Сам“';
-            } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && (sim.probTwoTricks >= 44 || sim.probFourCombined >= 52)) {
+            } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && sim3.probFourCombined >= 52) {
               actionRec = '„Зовем“ (тражиш помоћ партнера за 4 штиха)';
             } else {
               actionRec = '„Не пратим“';
             }
-            res = { text: `${rezon.ruleSummary} Симулација: ~${sim.avgMyTricks} шт. (≥2 штиха: ${sim.probTwoTricks}%). Препорука: ${actionRec}.`, partnerNote: '', recommendedCardId: null };
+            res = { text: `${rezon.ruleSummary} Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${actionRec}.`, partnerNote: '', recommendedCardId: null };
           } else {
-            const rec = rezon.hasValidRezon && (sim.probTwoTricks >= 46 || sim.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5) ? '„Пратим“' : '„Не пратим“';
-            res = { text: `Резони: ${rezon.ruleSummary} Симулација: ~${sim.avgMyTricks} шт. (${sim.probTwoTricks}%). Препорука: ${rec}.`, partnerNote: '', recommendedCardId: null };
+            const rec = rezon.hasValidRezon && (sim3.probTwoTricks >= 46 || sim3.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5) ? '„Пратим“' : '„Не пратим“';
+            res = { text: `Резони: ${rezon.ruleSummary} Симулација: ~${sim3.avgMyTricks} шт. (${sim3.probTwoTricks}%). Препорука: ${rec}.`, partnerNote: '', recommendedCardId: null };
           }
         } else if (hand.phase === 'KONTRA_ROUND' && hand.turn === 0) {
-          const sim = mcSimulateAsDefender(myCards, hand.gameType, 55, 0);
+          const sim3 = mcSimulateAsDefender(myCards, hand.gameType, 55, 0, false);
           const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
           const followersCount = hand.callOrder.filter(x => hand.following[x]).length;
           const lone = followersCount === 1 && Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
+          const sim2 = lone ? mcSimulateAsDefender(myCards, hand.gameType, 45, 0, true) : null;
           if (!canKontra) {
-            const rec = (lone && sim.probTwoTricks < 64) ? '„Зовем“' : '„Сам“';
-            res = { text: `На Игра-пик контра није дозвољена. Симулација: ~${sim.avgMyTricks} шт. (≥2 штиха: ${sim.probTwoTricks}%). Препорука: ${rec}.`, partnerNote: pNote, recommendedCardId: null };
+            const rec = (lone && Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3)) ? '„Зовем“' : '„Сам“';
+            res = { text: `На Игра-пик контра није дозвољена. Симулација: сам ~${sim2 ? sim2.avgMyTricks : sim3.avgMyTricks} шт. (≥2 штиха: ${sim2 ? sim2.probTwoTricks : sim3.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${rec}.`, partnerNote: pNote, recommendedCardId: null };
           } else {
             const need = hand.gameType === 'BETL' ? 'пад одигравача' : '5 штихова заједно';
-            if (sim.probBreak >= 72 && (hand.gameType === 'BETL' || sim.avgMyTricks >= 2.6)) {
-              res = { text: `Симулација за ${need}: ${sim.probBreak}%. Имаш јак основ за Контру (али памти: давалац контре сноси сву одговорност)!`, partnerNote: pNote, recommendedCardId: null };
+            if (sim3.probBreak >= 72 && (hand.gameType === 'BETL' || sim3.avgMyTricks >= 2.6)) {
+              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Имаш јак основ за Контру (али памти: давалац контре сноси сву одговорност)!`, partnerNote: pNote, recommendedCardId: null };
             } else if (hand.isUnrefedPikTalon) {
-              res = { text: `Симулација за ${need}: ${sim.probBreak}%. Пик са талоном без рефеа игра се само на Контру — без контре кликни „Може“ (уписује се рефе).`, partnerNote: pNote, recommendedCardId: null };
+              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Пик са талоном без рефеа игра се само на Контру — без контре кликни „Може“ (уписује се рефе).`, partnerNote: pNote, recommendedCardId: null };
+            } else if (lone && Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3)) {
+              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Сам (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}% — препорука: „Зовем“.`, partnerNote: pNote, recommendedCardId: null };
             } else {
-              res = { text: `Симулација за ${need}: ${sim.probBreak}%. Иди сигурно (${lone ? '„Сам“ или „Зовем“ ако ти треба подршка' : '„Може“'}).`, partnerNote: pNote, recommendedCardId: null };
+              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Иди сигурно (${lone ? '„Сам“ или „Зовем“ ако ти треба подршка' : '„Може“'}).`, partnerNote: pNote, recommendedCardId: null };
             }
           }
         } else if (hand.phase === 'REKONTRA_DECISION' && hand.turn === 0) {
@@ -3910,7 +4087,8 @@
             }
 
             if (!recCard) {
-              const best = mcSimulateCardChoice(myCards, legal, 36, 0);
+              const mcLegal = filterSafeSansDefenderLeads(legal, isDeclarer);
+              const best = mcSimulateCardChoice(myCards, mcLegal, 48, 0);
               recCard = best.card;
               const declVoids = (!isDeclarer && trump && hand.voidSuits && Array.isArray(hand.voidSuits[hand.declarer])) ? hand.voidSuits[hand.declarer] : [];
               const partnerVoids = (!isDeclarer && trump && partner !== undefined && hand.voidSuits && Array.isArray(hand.voidSuits[partner])) ? hand.voidSuits[partner] : [];
@@ -5226,9 +5404,12 @@
         ['Сваки пратилац уписује супе на одигравача (осим на контру, где све пише давалац контре).', 'Each defender writes supe on declarer (except on Kontra, where the Kontra giver writes all).'],
         ['Кључна правила из iPREF Додатка', 'Key Rules from iPREF Addendum'],
         ['Истинита лицитација:', 'Truthful bidding:'],
-        ['боја се лицитира само са бар 3 добре карте (мин.', 'bid a suit only with at least 3 strong cards (min.'],
-        ['нису добре), односно', 'are not valid), or'],
-        ['са 5 карата.', 'with 5 cards.'],
+        ['са 3 или 4 карте боја је добра уз', 'with 3 or 4 cards a suit is valid with'],
+        ['на челу (', 'on top ('],
+        ['и голо', 'and bare'],
+        ['нису добре). Са 4 карте (', 'are not valid). With 4 cards ('],
+        ['добра је и уз', 'is also valid with'],
+        ['са стране или уз још једну добру боју од 4–5 карата. Сваких 5 карата је добро.', 'on the side or with another good 4–5 card suit. Any 5 cards are valid.'],
         ['Довољан резон за праћење:', 'Valid rezon to follow:'],
         ['првом пратиоцу треба бар 2 резона (адутски штих или бочни', '1st defender needs at least 2 rezoni (trump trick or side'],
         ['; 4+ карата = пола резона осим у Сансу или ако је купљена мања карта). Другом пратиоцу, кад први прати, треба 3 резона, 2 адутска штиха или 1 адут +', '; 4+ cards = half rezon except in Sans or if declarer bought a smaller card). 2nd defender (when 1st follows) needs 3 rezoni, 2 trump tricks, or 1 trump +'],
@@ -5302,7 +5483,7 @@
           [/Препорука:\s*/g, 'Recommendation: '],
           [/имаш предност — кликни „(?:Моје|Hold) \((\d+)\)“\./g, 'you have priority — click "Hold ($1)".'],
           [/лицитирај (\d+)\. Правило: никад не прелази вредност боје коју стварно имаш\./g, 'bid $1. Rule: never bid above a suit you truly hold.'],
-          [/По правилу истините лицитације потребне су бар 3 добре карте у боји \(мин\. A-J-x или K-Q-x, односно A-x-x-x-x са 5 карата\) — немој доводити саиграча у заблуду\./g, 'Truthful bidding requires at least 3 strong cards in the suit (min A-J-x or K-Q-x, or A-x-x-x-x with 5 cards) — do not mislead your partner.'],
+          [/По iPREF правилу истините лицитације са 3–4 карте треба A-K, A-Q, A-J или K-Q (?:на челу|on top) \(или 4 карте уз A и K са стране \/ још једну добру боју од 4–5 карата\), односно било којих 5 карата — немој доводити саиграча у заблуду\./g, 'By iPREF truthful bidding rules, 3–4 cards need A-K, A-Q, A-J, or K-Q on top (or 4 cards with side A and K / another good 4–5 card suit), or any 5 cards — do not mislead your partner.'],
           [/Имаш истиниту опцију \(([^)]+)\), али је лицитација већ прешла њену вредност \((\d+)\) — немој прелазити своју боју\./g, 'You have a truthful option ($1), but the auction has already exceeded its value ($2) — do not bid above your suit.'],
           [/Имаш истиниту опцију \(([^)]+)\), али је укупна рука преслаба\/ризична за сигурних 6 штихова \(симулација:/g, 'You have a truthful option ($1), but the overall hand is too weak/risky for a safe 6 tricks (sim:'],
           [/Имаш истиниту опцију \(([^)]+)\), али је укупна рука преслаба\/ризична за сигуран пролаз без штиха \(симулација:/g, 'You have a truthful option ($1), but the overall hand is too weak/risky for a safe zero-trick Betl (sim:'],
@@ -5316,6 +5497,8 @@
           [/пролаз (\d+)%/g, 'make $1%'],
           [/очекивано ~([\d.]+) шт\. до краја/g, 'expected ~$1 tricks left'],
           [/симулација: ~([\d.]+) шт\. до краја/g, 'sim: ~$1 tricks left'],
+          [/сам ~([\d.]+) шт\. \(≥2 штиха: (\d+)%\), са партнером 4\+ шт\.: (\d+)%/g, 'solo ~$1 tr. (≥2 tricks: $2%), with partner 4+ tr.: $3%'],
+          [/Сам \(≥2 штиха: (\d+)%\), са партнером 4\+ шт\.: (\d+)% — препорука: „Зовем“\./g, 'Solo (≥2 tricks: $1%), with partner 4+ tr.: $2% — recommendation: "Invite".'],
           [/~([\d.]+) шт\./g, '~$1 tr.'],
           [/\(≥2 штиха: (\d+)%\)/g, '(≥2 tricks: $1%)'],
           [/Једини дозвољен потез:/g, 'Only legal move:'],

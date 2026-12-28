@@ -607,15 +607,32 @@
   // =========================================================================
   // 8. iPREF DODATAK EVALUATION HELPERS
   // =========================================================================
+  function hasTopPairSuitHead(suitCards) {
+    const r = new Set(suitCards.map(c => c.rank));
+    return (r.has('A') && (r.has('K') || r.has('Q') || r.has('J'))) || (r.has('K') && r.has('Q'));
+  }
+
   function hasTruthfulSuitStrength(cards, suit) {
     const sc = cards.filter(c => c.suit === suit);
     if (sc.length < 3) return false;
-    const r = new Set(sc.map(c => c.rank));
-    if (sc.length >= 6) return true;
-    if (sc.length === 5) return r.has('A') || r.has('K') || r.has('Q');
-    if (sc.length === 4) return r.has('A') || r.has('K') || (r.has('Q') && (r.has('J') || r.has('10')));
-    // Tačno 3 karte: strogo A J x (ili A Q x / A K x) ILI K Q x
-    return (r.has('A') && (r.has('K') || r.has('Q') || r.has('J'))) || (r.has('K') && r.has('Q'));
+    // iPREF Dodatak: "Svakih pet karata je dobro."
+    if (sc.length >= 5) return true;
+    // Sa 3 ili 4 karte: A K, A Q, A J ili K Q na čelu boje
+    if (hasTopPairSuitHead(sc)) return true;
+    // Sa 4 karte (Q/K/A x x x): dobra uz asa i kralja u drugim bojama,
+    // ili uz još jednu dobru boju od 4 ili 5 karata
+    if (sc.length === 4) {
+      const hasHonor = sc.some(c => c.rank === 'A' || c.rank === 'K' || c.rank === 'Q');
+      if (!hasHonor) return false;
+      const otherCards = cards.filter(c => c.suit !== suit);
+      if (otherCards.some(c => c.rank === 'A') && otherCards.some(c => c.rank === 'K')) return true;
+      for (const s2 of SUITS) {
+        if (s2 === suit) continue;
+        const sc2 = otherCards.filter(c => c.suit === s2);
+        if (sc2.length >= 5 || (sc2.length === 4 && hasTopPairSuitHead(sc2))) return true;
+      }
+    }
+    return false;
   }
 
   function hasTruthfulBetlShape(cards) {
@@ -641,6 +658,26 @@
       if (hasA || (hasK && sc.length >= 2) || (hasQ && sc.length >= 3)) stoppedSuits++;
     }
     return (aces >= 3 || (aces >= 2 && kings >= 2)) && stoppedSuits >= 3;
+  }
+
+  function estimateSansPower(cards) {
+    let pts = 0;
+    for (const s of SUITS) {
+      const sc = cards.filter(c => c.suit === s).sort((a, b) => b.value - a.value);
+      const len = sc.length;
+      if (!len) continue;
+      const r = new Set(sc.map(c => c.rank));
+      if (r.has('A') && r.has('K') && r.has('Q')) pts += len;
+      else if (r.has('A') && r.has('K')) pts += len >= 5 ? (len - 0.4) : (len === 4 ? 3.1 : (len === 3 ? 2.3 : 2.0));
+      else if (r.has('A') && r.has('Q') && r.has('J')) pts += len >= 4 ? (len - 0.5) : 2.3;
+      else if (r.has('A') && r.has('Q')) pts += len >= 4 ? 2.5 : (len === 3 ? 1.7 : 1.3);
+      else if (r.has('A')) pts += 1.0 + (len >= 5 ? 1.5 : (len === 4 ? 0.5 : 0));
+      else if (r.has('K') && r.has('Q') && r.has('J')) pts += len >= 4 ? (len - 1.0) : 2.0;
+      else if (r.has('K') && r.has('Q')) pts += len >= 4 ? 1.8 : (len === 3 ? 1.3 : 1.0);
+      else if (r.has('K') && len >= 2) pts += (len >= 3 && (r.has('J') || r.has('10'))) ? 0.9 : 0.6;
+      else if (r.has('Q') && len >= 3) pts += 0.3;
+    }
+    return +pts.toFixed(2);
   }
 
   function countTrumpTricks(cards, trump) {
@@ -974,6 +1011,7 @@
     hasTruthfulSuitStrength,
     hasTruthfulBetlShape,
     hasTruthfulSansShape,
+    estimateSansPower,
     countTrumpTricks,
     evaluateFollowRezoni,
     createEmptyVoidSuits,
