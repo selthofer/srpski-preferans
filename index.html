@@ -389,7 +389,7 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-1 sm:gap-2">
+    <div class="w-full sm:w-auto flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-2">
       <button id="btn-toggle-score" type="button" aria-pressed="false" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
         Табла
       </button>
@@ -410,7 +410,7 @@
       <button id="btn-sound" type="button" title="Звук" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-medium text-slate-200 transition">
         🔊
       </button>
-      <button id="btn-new-match" type="button" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-[11px] sm:text-xs font-semibold text-slate-950 transition">
+      <button id="btn-new-match" type="button" class="ml-auto sm:ml-2 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-[11px] sm:text-xs font-semibold text-slate-950 transition">
         Нова партија
       </button>
     </div>
@@ -794,6 +794,10 @@
             <span class="text-xs text-indigo-100 font-medium">Детаљан приказ историје (сви потези и штихови)</span>
             <input id="cfg-detailed-history" type="checkbox" class="w-4 h-4 accent-indigo-400" />
           </label>
+          <label class="flex items-center justify-between gap-3 bg-indigo-950/60 border border-indigo-500/40 rounded-lg px-3 py-2.5 cursor-pointer">
+            <span class="text-xs text-indigo-100 font-medium">⚡ Убрзај игру између ботова (кад не учествујеш)</span>
+            <input id="cfg-fast-bot-hands" type="checkbox" class="w-4 h-4 accent-indigo-400" />
+          </label>
           <div>
             <label for="cfg-bot-difficulty" class="block text-xs text-indigo-200/90 mb-1">Тежина ботова (Милан и Јован)</label>
             <select id="cfg-bot-difficulty" class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-3 py-2 text-white text-sm">
@@ -915,6 +919,27 @@
     </div>
   </div>
 
+  <!-- Confirm New Match Modal -->
+  <div id="modal-confirm-new-match" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base sm:text-lg font-bold text-amber-300">Почети нову партију?</h3>
+        <button id="btn-close-confirm-new-match" type="button" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        Тренутна партија је у току — покретање нове партије ће обрисати актуелне буле, супе и историју ове партије.
+      </p>
+      <div class="mt-5 flex gap-2">
+        <button id="btn-cancel-new-match" type="button" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-sm transition">
+          Одустани
+        </button>
+        <button id="btn-confirm-new-match" type="button" class="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
+          Да, нова партија
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="./shared/rules.js"></script>
   <script>
     (() => {
@@ -993,7 +1018,8 @@
       const soloAssistConfig = {
         beginnerMode: false,
         detailedHistory: false,
-        botDifficulty: 'standard' // 'easy' | 'standard' | 'hard'
+        botDifficulty: 'standard', // 'easy' | 'standard' | 'hard'
+        fastBotOnlyHands: false
       };
 
       // Accessible Voice Announcements (Web Speech API / TTS)
@@ -1538,6 +1564,7 @@
             if (typeof s.beginnerMode === 'boolean') soloAssistConfig.beginnerMode = s.beginnerMode;
             if (typeof s.detailedHistory === 'boolean') soloAssistConfig.detailedHistory = s.detailedHistory;
             if (['easy', 'standard', 'hard'].includes(String(s.botDifficulty))) soloAssistConfig.botDifficulty = String(s.botDifficulty);
+            if (typeof s.fastBotOnlyHands === 'boolean') soloAssistConfig.fastBotOnlyHands = s.fastBotOnlyHands;
           }
           const sndRaw = localStorage.getItem(STORAGE_KEYS.sound);
           if (sndRaw === '0' || sndRaw === '1') {
@@ -1554,6 +1581,33 @@
       let match = null;
       let hand = null;
       let botTimer = null;
+      let isFastForwardingBots = false;
+
+      function fastForwardBotOnlyHand() {
+        if (IS_MULTIPLAYER || !soloAssistConfig.fastBotOnlyHands || !hand || hand.phase !== 'PLAYING' || hand.following[0]) {
+          return false;
+        }
+        clearBotTimer();
+        isFastForwardingBots = true;
+        try {
+          if (hand.trickResolving && hand.currentTrick.length >= hand.activePlayers.length) {
+            resolveTrick();
+          }
+          let guard = 0;
+          while (hand && hand.phase === 'PLAYING' && guard < 40) {
+            guard += 1;
+            const p = hand.turn;
+            if (p === 0 || !hand.following[p]) break;
+            botPlayCard(p);
+            if (hand.phase === 'PLAYING' && hand.trickResolving && hand.currentTrick.length >= hand.activePlayers.length) {
+              resolveTrick();
+            }
+          }
+        } finally {
+          isFastForwardingBots = false;
+        }
+        return Boolean(hand && hand.phase === 'DONE');
+      }
       let selectedDiscardIds = new Set();
       let coachCache = { key: '', value: null };
       let lastHandOdlazak = null; // state for "odlazak u bulu" (odeljak 11)
@@ -2351,6 +2405,10 @@
             }
           }
         }
+        if (!IS_MULTIPLAYER && soloAssistConfig.fastBotOnlyHands && !hand.following[0]) {
+          fastForwardBotOnlyHand();
+          return;
+        }
         renderAll();
         scheduleBotIfNeeded();
       }
@@ -2366,7 +2424,7 @@
         if (!legal.some(c => c.id === cardId)) return;
 
         if (player === 0) captureUndoSnapshot();
-        sfx.card();
+        if (!isFastForwardingBots) sfx.card();
         hand.hands[player] = pHand.filter(c => c.id !== cardId);
         hand.playedCardIds.add(card.id);
         const wasLead = hand.currentTrick.length === 0;
@@ -2403,10 +2461,12 @@
           let next = (player + 1) % 3;
           while (!hand.following[next]) next = (next + 1) % 3;
           hand.turn = next;
+          if (isFastForwardingBots) return;
           renderAll();
           scheduleBotIfNeeded();
         } else {
           hand.trickResolving = true;
+          if (isFastForwardingBots) return;
           renderAll();
           botTimer = setTimeout(() => resolveTrick(), 850);
         }
@@ -2424,11 +2484,12 @@
         hand.trickResolving = false;
         hand.currentTrick = [];
         hand.bubbles = ['', '', ''];
-        sfx.trick();
+        if (!isFastForwardingBots) sfx.trick();
 
         // iPREF od. 9: Rani kraj!
         const early = Rules.checkEarlyHandEnd(hand.gameType, hand.declarer, hand.activePlayers, hand.tricksWon, hand.trickNumber);
         if (early.ended) {
+          isFastForwardingBots = false;
           finishHandAndScore(early.reason);
           return;
         }
@@ -2436,6 +2497,7 @@
         hand.trickNumber += 1;
         hand.trickLeader = winner;
         hand.turn = winner;
+        if (isFastForwardingBots) return;
         renderAll();
         scheduleBotIfNeeded();
       }
@@ -2791,7 +2853,8 @@
           handleRekontraDecision(p, false);
           return;
         }
-        const sim = mcSimulateAsDeclarer(hand.hands[p], hand.gameType, false, 44);
+        const excl = (!hand.isHandGame && Array.isArray(hand.discarded)) ? hand.discarded : null;
+        const sim = mcSimulateAsDeclarer(hand.hands[p], hand.gameType, false, 44, excl);
         handleRekontraDecision(p, sim.winProb >= 84);
       }
 
@@ -2933,17 +2996,22 @@
         const prof = getBotDifficultyProfile();
         const all12 = [...hand.hands[p], ...hand.talon];
         const validGames = GAME_LIST.filter(g => GAME_TYPES[g].base >= hand.currentBid);
+        const sharedDeals = prof.useSmartDiscard
+          ? mcSampleOpponentDeals20(all12, Math.max(prof.talonTrials, 72))
+          : null;
         let chosenGame = validGames[0];
-        let bestWinProb = -1;
+        let chosenBest = null;
+        let bestEffProb = -1;
         let bestAvg = -1;
 
         for (const g of validGames) {
           if (GAME_TYPES[g].trump && !hasTruthfulSuitStrength(all12, g) && validGames.some(vg => GAME_TYPES[vg].trump && hasTruthfulSuitStrength(all12, vg))) {
             continue;
           }
-          let sim10;
+          let sim, evalRes = null;
           if (prof.useSmartDiscard) {
-            sim10 = mcSmartDiscard(all12, g);
+            evalRes = mcBestDiscardForGame(all12, g, sharedDeals.length, sharedDeals);
+            sim = evalRes.sim;
           } else {
             const isBetl = g === 'BETL';
             const trump = GAME_TYPES[g].trump;
@@ -2954,17 +3022,31 @@
               if (aT !== bT) return aT - bT;
               return a.value - b.value;
             });
-            sim10 = ranked.slice(2);
+            const disc2 = [ranked[0], ranked[1]];
+            const sim10 = ranked.slice(2);
+            evalRes = { kept10: sim10, disc2 };
+            sim = mcSimulateAsDeclarer(sim10, g, false, prof.talonTrials, disc2);
           }
-          const sim = mcSimulateAsDeclarer(sim10, g, false, prof.talonTrials);
-          if (sim.winProb > bestWinProb || (sim.winProb === bestWinProb && sim.avgTricks > bestAvg)) {
-            bestWinProb = sim.winProb;
+          const gTrump = GAME_TYPES[g].trump;
+          const kept10 = evalRes.kept10;
+          const strongTrumpHead = Boolean(
+            gTrump &&
+            kept10.some(c => c.suit === gTrump && c.rank === 'A') &&
+            kept10.some(c => c.suit === gTrump && (c.rank === 'K' || c.rank === 'Q'))
+          );
+          const effProb = sim.winProb + (strongTrumpHead ? 4 : 0);
+          if (effProb > bestEffProb || (effProb === bestEffProb && sim.avgTricks > bestAvg)) {
+            bestEffProb = effProb;
             bestAvg = sim.avgTricks;
             chosenGame = g;
+            chosenBest = evalRes;
           }
         }
 
-        if (prof.useSmartDiscard) {
+        if (chosenBest && Array.isArray(chosenBest.kept10) && Array.isArray(chosenBest.disc2)) {
+          hand.discarded = chosenBest.disc2;
+          hand.hands[p] = sortHand(chosenBest.kept10);
+        } else if (prof.useSmartDiscard) {
           const kept10 = mcSmartDiscard(all12, chosenGame);
           const keptIds = new Set(kept10.map(c => c.id));
           hand.discarded = all12.filter(c => !keptIds.has(c.id));
@@ -3310,7 +3392,8 @@
           }
           if (!mandatoryLead && !obviousFollow) {
             const mcLegal = filterSafeSansDefenderLeads(legal, isDeclarer);
-            const mcBest = mcSimulateCardChoice(hand.hands[p], mcLegal, prof.playMcTrials, p);
+            const mcTrials = isFastForwardingBots ? Math.min(prof.playMcTrials, 20) : prof.playMcTrials;
+            const mcBest = mcSimulateCardChoice(hand.hands[p], mcLegal, mcTrials, p);
             if (mcBest && mcBest.card && legal.some(c => c.id === mcBest.card.id)) {
               chosen = mcBest.card;
             }
@@ -3362,6 +3445,17 @@
               return sa < sb ? a : b;
             });
           }
+          if (trump && !isBetl) {
+            const dumpScore = (card) => {
+              const suitLen = pHand.filter(x => x.suit === card.suit).length;
+              let sc = card.value;
+              if (card.rank === 'A') sc += 25;
+              if (card.rank === 'K' && suitLen >= 2) sc += 16;
+              if (card.rank !== 'K' && suitLen === 2 && pHand.some(x => x.suit === card.suit && x.rank === 'K')) sc += 12;
+              return sc;
+            };
+            return pool.reduce((a, b) => dumpScore(a) < dumpScore(b) ? a : b);
+          }
           return pool.reduce((a, b) => a.value < b.value ? a : b);
         };
 
@@ -3374,12 +3468,28 @@
             });
           }
           if (isDeclarer && trump) {
-            const tr = legal.filter(c => c.suit === trump);
-            if (tr.length >= 2) return tr.reduce((a, b) => a.value > b.value ? a : b);
+            const tr = legal.filter(c => c.suit === trump).sort((a, b) => b.value - a.value);
+            const oppHasTrumps = !(ctx && ctx.oppTrumpsLeft !== undefined && ctx.oppTrumpsLeft <= 0);
+            if (tr.length > 0 && oppHasTrumps && (tr.length >= 2 || (ctx && ctx.oppTrumpsLeft > 0 && tr[0].value >= 5))) {
+              return tr[0];
+            }
           }
-          // Defender lead in trump game: cash non-trump Aces, or force declarer's known void suit
+          // Cash non-trump Aces
           const nonTrumpAces = legal.filter(c => c.value === 7 && c.suit !== trump);
           if (nonTrumpAces.length > 0) return nonTrumpAces[0];
+          if (isDeclarer && trump) {
+            const nonTr = legal.filter(c => c.suit !== trump);
+            let bestSeq = null, bestSc = -1;
+            for (const su of SUITS) {
+              if (su === trump) continue;
+              const sc = nonTr.filter(x => x.suit === su).sort((a, b) => b.value - a.value);
+              if (sc.length >= 2 && sc[0].value - sc[1].value === 1 && sc[0].value >= 4) {
+                const score = sc.length * 2.5 + sc[0].value;
+                if (score > bestSc) { bestSc = score; bestSeq = sc[0]; }
+              }
+            }
+            if (bestSeq) return bestSeq;
+          }
           if (!isDeclarer && trump && ctx && Array.isArray(ctx.declVoidSuits) && ctx.declVoidSuits.length > 0) {
             for (const vs of ctx.declVoidSuits) {
               if (vs === trump) continue;
@@ -3410,31 +3520,49 @@
         return bestWin || lowestDump();
       }
 
-      function mcSimulateAsDeclarer(myCards10, gameId, withTalon, trials = 60) {
+      function mcSimulateAsDeclarer(myCards10, gameId, withTalon, trials = 60, excludedCards = null) {
         const trump = GAME_TYPES[gameId].trump;
         const isBetl = gameId === 'BETL';
-        const myIds = new Set(myCards10.map(c => c.id));
-        const unseen = mcFullDeck().filter(c => !myIds.has(c.id));
+        const excludedIds = new Set(myCards10.map(c => c.id));
+        if (Array.isArray(excludedCards)) {
+          for (const ec of excludedCards) if (ec && ec.id) excludedIds.add(ec.id);
+        }
+        const unseen = mcFullDeck().filter(c => !excludedIds.has(c.id));
         let wins = 0, totalTricks = 0;
 
         for (let t = 0; t < trials; t++) {
           const pool = mcShuffle([...unseen]);
-          let h0;
+          let h0, h1, h2;
           if (withTalon) {
             const h12 = [...myCards10, pool[0], pool[1]];
             h0 = mcSmartDiscard(h12, gameId);
+            h1 = pool.slice(2, 12);
+            h2 = pool.slice(12, 22);
           } else {
             h0 = [...myCards10];
+            if (unseen.length === 20) {
+              h1 = pool.slice(0, 10);
+              h2 = pool.slice(10, 20);
+            } else {
+              h1 = pool.slice(2, 12);
+              h2 = pool.slice(12, 22);
+            }
           }
-          const hands = [h0, pool.slice(2, 12), pool.slice(12, 22)];
+          const hands = [h0, h1, h2];
+          const rollCtx = {
+            declarer: 0,
+            activeCount: 3,
+            oppTrumpsLeft: trump ? (8 - h0.filter(c => c.suit === trump).length) : 0
+          };
           let leader = gameId === 'SANS' ? 2 : hand.forehand;
           let declTricks = 0;
           for (let k = 0; k < 10; k++) {
             const trick = [];
             for (let step = 0; step < 3; step++) {
               const p = (leader + step) % 3;
-              const c = mcPickCard(hands[p], trick, trump, p === 0, isBetl);
+              const c = mcPickCard(hands[p], trick, trump, p === 0, isBetl, rollCtx);
               hands[p] = hands[p].filter(x => x.id !== c.id);
+              if (trump && p !== 0 && c.suit === trump) rollCtx.oppTrumpsLeft -= 1;
               trick.push({ player: p, card: c });
             }
             leader = determineTrickWinner(trick, trump);
@@ -3477,6 +3605,134 @@
         });
         scored.sort((a, b) => a.keepScore - b.keepScore);
         return scored.slice(2).map(x => x.c);
+      }
+
+      function mcSampleOpponentDeals20(cards12, trials) {
+        const all12Ids = new Set(cards12.map(c => c.id));
+        const unseen20 = mcFullDeck().filter(c => !all12Ids.has(c.id));
+        const deals = [];
+        for (let t = 0; t < trials; t++) {
+          const pool = mcShuffle([...unseen20]);
+          deals.push([pool.slice(0, 10), pool.slice(10, 20)]);
+        }
+        return deals;
+      }
+
+      function mcBestDiscardForGame(cards12, gameId, trials = 44, sharedDeals = null) {
+        const trump = GAME_TYPES[gameId].trump;
+        const isBetl = gameId === 'BETL';
+        const suitCounts = {};
+        const suitHasTop = {};
+        for (const s of SUITS) {
+          const sc = cards12.filter(c => c.suit === s);
+          suitCounts[s] = sc.length;
+          suitHasTop[s] = sc.some(c => c.rank === 'A') || (sc.some(c => c.rank === 'K') && sc.some(c => c.rank === 'Q'));
+        }
+
+        const seenPairs = new Set();
+        const candidatePairs = [];
+        const addPair = (a, b) => {
+          if (!a || !b || a.id === b.id || candidatePairs.length >= 6) return;
+          const key = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+          if (seenPairs.has(key)) return;
+          seenPairs.add(key);
+          candidatePairs.push([a, b]);
+        };
+
+        // Always include the baseline heuristic pair from mcSmartDiscard
+        const baseKept = mcSmartDiscard(cards12, gameId);
+        const baseKeptIds = new Set(baseKept.map(c => c.id));
+        const baseDisc = cards12.filter(c => !baseKeptIds.has(c.id));
+        if (baseDisc.length === 2) addPair(baseDisc[0], baseDisc[1]);
+
+        if (isBetl) {
+          const byDanger = [...cards12].sort((a, b) => {
+            const da = a.value + (suitCounts[a.suit] === 1 && a.value >= 4 ? 3 : 0);
+            const db = b.value + (suitCounts[b.suit] === 1 && b.value >= 4 ? 3 : 0);
+            return db - da;
+          }).slice(0, 4);
+          for (let i = 0; i < byDanger.length; i++) {
+            for (let j = i + 1; j < byDanger.length && candidatePairs.length < 4; j++) {
+              addPair(byDanger[i], byDanger[j]);
+            }
+          }
+        } else {
+          const scored = cards12.map(c => {
+            let keepScore = c.value;
+            if (c.suit === trump) keepScore += 100;
+            if (c.rank === 'A') keepScore += 40;
+            if (c.rank === 'K' && suitCounts[c.suit] >= 2) keepScore += 18;
+            if (!trump) {
+              if (c.rank === 'Q' && suitCounts[c.suit] >= 3) keepScore += 8;
+              if (suitCounts[c.suit] >= 4 && suitHasTop[c.suit]) keepScore += (suitCounts[c.suit] - 2) * 9;
+            } else if (c.suit !== trump && suitCounts[c.suit] <= 2 && c.value <= 4) {
+              keepScore -= 6;
+            }
+            return { c, keepScore };
+          }).sort((a, b) => a.keepScore - b.keepScore);
+
+          const nonTrumpScored = trump ? scored.filter(x => x.c.suit !== trump) : scored;
+          const pool6 = (nonTrumpScored.length >= 4 ? nonTrumpScored : scored).slice(0, 6).map(x => x.c);
+
+          // 1) Prefer pairs from the same weak non-trump suit of length 2 or 3 (creates a void for ruffing!)
+          for (let i = 0; i < pool6.length; i++) {
+            for (let j = i + 1; j < pool6.length; j++) {
+              const a = pool6[i], b = pool6[j];
+              if (a.suit === b.suit && a.suit !== trump && (suitCounts[a.suit] === 2 || suitCounts[a.suit] === 3)) {
+                addPair(a, b);
+              }
+            }
+          }
+          // 2) Fill remaining slots from the 4 lowest-keepScore cards
+          const top4 = pool6.slice(0, 4);
+          for (let i = 0; i < top4.length; i++) {
+            for (let j = i + 1; j < top4.length; j++) {
+              addPair(top4[i], top4[j]);
+            }
+          }
+        }
+
+        // Common Random Numbers (CRN): reuse shared opponent deals across candidate games if provided
+        const deals = (Array.isArray(sharedDeals) && sharedDeals.length > 0)
+          ? sharedDeals
+          : mcSampleOpponentDeals20(cards12, trials);
+
+        let best = null;
+        for (const disc2 of candidatePairs) {
+          const discIds = new Set([disc2[0].id, disc2[1].id]);
+          const kept10 = cards12.filter(c => !discIds.has(c.id));
+          const initOppTrumps = trump ? (8 - kept10.filter(c => c.suit === trump).length) : 0;
+          let wins = 0, totalTricks = 0;
+          for (let t = 0; t < deals.length; t++) {
+            const hands = [kept10.slice(), deals[t][0].slice(), deals[t][1].slice()];
+            const rollCtx = { declarer: 0, activeCount: 3, oppTrumpsLeft: initOppTrumps };
+            let leader = gameId === 'SANS' ? 2 : hand.forehand;
+            let declTricks = 0;
+            for (let k = 0; k < 10; k++) {
+              const trick = [];
+              for (let step = 0; step < 3; step++) {
+                const p = (leader + step) % 3;
+                const c = mcPickCard(hands[p], trick, trump, p === 0, isBetl, rollCtx);
+                hands[p] = hands[p].filter(x => x.id !== c.id);
+                if (trump && p !== 0 && c.suit === trump) rollCtx.oppTrumpsLeft -= 1;
+                trick.push({ player: p, card: c });
+              }
+              leader = determineTrickWinner(trick, trump);
+              if (leader === 0) declTricks++;
+            }
+            totalTricks += declTricks;
+            if (isBetl ? declTricks === 0 : declTricks >= 6) wins++;
+          }
+          const avgTricks = +(totalTricks / deals.length).toFixed(1);
+          const winProb = Math.round((wins / deals.length) * 100);
+          const isBetter = !best ||
+            winProb > best.sim.winProb ||
+            (winProb === best.sim.winProb && (isBetl ? avgTricks < best.sim.avgTricks : avgTricks > best.sim.avgTricks));
+          if (isBetter) {
+            best = { kept10, disc2, sim: { gameId, avgTricks, winProb } };
+          }
+        }
+        return best;
       }
 
       function isRealisticDeclarerHand(decl10, gameId, relaxed = false) {
@@ -3833,15 +4089,20 @@
           }
         } else if (hand.phase === 'DISCARD' && hand.declarer === 0 && myCards.length === 12) {
           const validGames = GAME_LIST.filter(id => GAME_TYPES[id].base >= hand.currentBid);
+          const sharedDeals = mcSampleOpponentDeals20(myCards, 96);
           let bestOpt = null;
           for (const gId of validGames) {
-            const kept10 = mcSmartDiscard(myCards, gId);
-            const keptIds = new Set(kept10.map(c => c.id));
-            const disc2 = myCards.filter(c => !keptIds.has(c.id));
-            const sim = mcSimulateAsDeclarer(kept10, gId, false, 36);
+            const evalRes = mcBestDiscardForGame(myCards, gId, 96, sharedDeals);
+            const { kept10, disc2, sim } = evalRes;
             const isPlanned = hand.coachPlannedGame === gId;
-            // Slight tie-breaker (+2%) in favor of the game planned during bidding
-            const effProb = sim.winProb + (isPlanned ? 2 : 0);
+            const gTrump = GAME_TYPES[gId].trump;
+            const strongTrumpHead = Boolean(
+              gTrump &&
+              kept10.some(c => c.suit === gTrump && c.rank === 'A') &&
+              kept10.some(c => c.suit === gTrump && (c.rank === 'K' || c.rank === 'Q'))
+            );
+            // Slight tie-breaker (+2% planned, +4% top-heavy trump suit with A+K/Q)
+            const effProb = sim.winProb + (isPlanned ? 2 : 0) + (strongTrumpHead ? 4 : 0);
             if (!bestOpt || effProb > bestOpt.effProb || (effProb === bestOpt.effProb && sim.avgTricks > bestOpt.sim.avgTricks)) {
               bestOpt = { gId, kept10, disc2, sim, effProb };
             }
@@ -3865,9 +4126,10 @@
         } else if (hand.phase === 'DECLARE' && hand.declarer === 0) {
           const minBase = hand.isHandGame ? Math.max(hand.currentBid, 2) : hand.currentBid;
           const validGames = GAME_LIST.filter(id => GAME_TYPES[id].base >= minBase && !(hand.isHandGame && (id === 'BETL' || id === 'SANS')));
+          const excl = (!hand.isHandGame && Array.isArray(hand.discarded)) ? hand.discarded : null;
           let bestOpt = null;
           for (const gId of validGames) {
-            const sim = mcSimulateAsDeclarer(myCards, gId, false, 40);
+            const sim = mcSimulateAsDeclarer(myCards, gId, false, 40, excl);
             const isPlanned = hand.coachPlannedGame === gId;
             const effProb = sim.winProb + (isPlanned ? 2 : 0);
             if (!bestOpt || effProb > bestOpt.effProb || (effProb === bestOpt.effProb && sim.avgTricks > bestOpt.sim.avgTricks)) {
@@ -3931,7 +4193,8 @@
             }
           }
         } else if (hand.phase === 'REKONTRA_DECISION' && hand.turn === 0) {
-          const sim = mcSimulateAsDeclarer(myCards, hand.gameType, false, 44);
+          const excl = (!hand.isHandGame && Array.isArray(hand.discarded)) ? hand.discarded : null;
+          const sim = mcSimulateAsDeclarer(myCards, hand.gameType, false, 44, excl);
           const rec = sim.winProb >= 80 ? '„Реконтра (×4)“' : '„Играмо (×2)“';
           res = { text: `Симулација пролаза под контром: ${sim.winProb}% (~${sim.avgTricks} шт.). Препорука: ${rec}.`, partnerNote: '', recommendedCardId: null };
         } else if (hand.phase === 'OFFER_RESPONSE' && hand.turn === 0 && hand.offer) {
@@ -4093,7 +4356,9 @@
               const declVoids = (!isDeclarer && trump && hand.voidSuits && Array.isArray(hand.voidSuits[hand.declarer])) ? hand.voidSuits[hand.declarer] : [];
               const partnerVoids = (!isDeclarer && trump && partner !== undefined && hand.voidSuits && Array.isArray(hand.voidSuits[partner])) ? hand.voidSuits[partner] : [];
               let mcTxt = `Препорука потеза: ${recCard.rank}${SUIT_META[recCard.suit].symbol} (симулација: ~${best.expectedRemaining} шт. до краја).`;
-              if (hand.currentTrick.length === 0 && !isDeclarer && trump && recCard.suit !== trump) {
+              if (hand.currentTrick.length === 0 && !isDeclarer && trump && recCard.suit === trump && legal.filter(c => c.suit === trump).length === 1) {
+                mcTxt = `Сингл адут (${recCard.rank}${SUIT_META[trump].symbol}): боље је одмах предати усамљеног адута него разбијати своје заштићене боје/краљеве (симулација: ~${best.expectedRemaining} шт. до краја).`;
+              } else if (hand.currentTrick.length === 0 && !isDeclarer && trump && recCard.suit !== trump) {
                 const sm = SUIT_META[recCard.suit];
                 if (declVoids.includes(recCard.suit)) {
                   mcTxt = `Скраћивање адута: одигравач нема ${sm.name} ${sm.symbol} — полаз у ту боју (${recCard.rank}${sm.symbol}) га приморава да сече и троши адуте (симулација: ~${best.expectedRemaining} шт. до краја).`;
@@ -4878,7 +5143,28 @@
         if (match && match.over) initMatch();
         else startNewHand();
       });
-      document.getElementById('btn-new-match').addEventListener('click', () => initMatch());
+      function isActiveMatchInProgress() {
+        return Boolean(
+          match && !match.over && (
+            match.handNumber > 1 ||
+            (match.history && match.history.length > 0) ||
+            (hand && (hand.phase !== 'BIDDING' || (hand.bidHistory && hand.bidHistory.length > 0)))
+          )
+        );
+      }
+      document.getElementById('btn-new-match').addEventListener('click', () => {
+        if (isActiveMatchInProgress()) showModal('modal-confirm-new-match');
+        else initMatch();
+      });
+      const closeConfirmNewBtn = document.getElementById('btn-close-confirm-new-match');
+      if (closeConfirmNewBtn) closeConfirmNewBtn.addEventListener('click', () => hideModal('modal-confirm-new-match'));
+      const cancelConfirmNewBtn = document.getElementById('btn-cancel-new-match');
+      if (cancelConfirmNewBtn) cancelConfirmNewBtn.addEventListener('click', () => hideModal('modal-confirm-new-match'));
+      const confirmNewBtn = document.getElementById('btn-confirm-new-match');
+      if (confirmNewBtn) confirmNewBtn.addEventListener('click', () => {
+        hideModal('modal-confirm-new-match');
+        initMatch();
+      });
       document.getElementById('btn-sound').addEventListener('click', e => {
         soundEnabled = !soundEnabled;
         if (!soundEnabled) cancelVoiceQueue();
@@ -4925,6 +5211,8 @@
         populateVoiceSelects();
         document.getElementById('cfg-beginner').checked = soloAssistConfig.beginnerMode;
         document.getElementById('cfg-detailed-history').checked = soloAssistConfig.detailedHistory;
+        const fastEl = document.getElementById('cfg-fast-bot-hands');
+        if (fastEl) fastEl.checked = Boolean(soloAssistConfig.fastBotOnlyHands);
         const diffSel = document.getElementById('cfg-bot-difficulty');
         if (diffSel) diffSel.value = String(soloAssistConfig.botDifficulty || 'standard');
         showModal('modal-settings');
@@ -4984,6 +5272,8 @@
         displayConfig.voicePlayers = nextVoices;
         soloAssistConfig.beginnerMode = document.getElementById('cfg-beginner').checked;
         soloAssistConfig.detailedHistory = document.getElementById('cfg-detailed-history').checked;
+        const fastEl = document.getElementById('cfg-fast-bot-hands');
+        if (fastEl) soloAssistConfig.fastBotOnlyHands = Boolean(fastEl.checked);
         const diffSel = document.getElementById('cfg-bot-difficulty');
         if (diffSel && ['easy', 'standard', 'hard'].includes(diffSel.value)) {
           soloAssistConfig.botDifficulty = diffSel.value;
@@ -4992,7 +5282,12 @@
         savePreferences();
         hideModal('modal-settings');
         if (changed) initMatch();
-        else renderAll();
+        else {
+          renderAll();
+          if (!IS_MULTIPLAYER && soloAssistConfig.fastBotOnlyHands && hand && hand.phase === 'PLAYING' && !hand.following[0]) {
+            fastForwardBotOnlyHand();
+          }
+        }
       });
       document.addEventListener('pointerdown', unlockSpeechOnGesture, { once: true });
       document.addEventListener('keydown', unlockSpeechOnGesture, { once: true });
@@ -5040,7 +5335,7 @@
       });
 
       function getOpenModalId() {
-        for (const id of ['modal-settings', 'modal-rules', 'modal-stats']) {
+        for (const id of ['modal-confirm-new-match', 'modal-settings', 'modal-rules', 'modal-stats']) {
           const el = document.getElementById(id);
           if (el && !el.classList.contains('hidden')) return id;
         }
@@ -5315,6 +5610,11 @@
         '2. Windows 10/11 — за Google Chrome (инсталација Windows гласа):': '2. Windows 10/11 — for Google Chrome (install Windows voice):',
         '3. Android и iPad / iPhone:': '3. Android & iPad / iPhone:',
         '🗣️ Гласовне најаве за слабовиде': '🗣️ Voice Announcements (Accessibility)',
+        '⚡ Убрзај игру између ботова (кад не учествујеш)': '⚡ Fast-forward bot-only hands (when you sit out)',
+        'Почети нову партију?': 'Start a new match?',
+        'Тренутна партија је у току — покретање нове партије ће обрисати актуелне буле, супе и историју ове партије.': 'A match is currently in progress — starting a new match will erase current bule, supe, and match history.',
+        'Одустани': 'Cancel',
+        'Да, нова партија': 'Yes, new match',
         // Kratki fragmenti iz uputstva za glasove — namerno SAMO kao tačni (trim) ključevi,
         // da ne bi kao podstringovi pokvarili druge tekstove (npr. „Подешавања“ ili „кликни „Моје““ u savetima).
         'Српски': 'Serbian',
@@ -5530,6 +5830,7 @@
           [/Партнер већ носи штих — не троши јаку карту, баци најнижу/g, 'Partner already wins this trick — save high cards and play lowest'],
           [/Не можеш да преузмеш овај штих — сачувај јаке карте и баци најнижу/g, 'You cannot win this trick — save high cards and play lowest'],
           [/Скраћивање адута: одигравач нема /g, 'Forcing defense: declarer is void in '],
+          [/Сингл адут \(([^)]+)\): боље је одмах предати усамљеног адута него разбијати своје заштићене боје\/краљеве/g, 'Singleton trump ($1): better to exit your lone trump now than break your protected suits/Kings'],
           [/Партнер нема /g, 'Partner is void in '],
           [/— полаз у ту боју /g, '— leading this suit '],
           [/га приморава да сече и троши адуте/g, 'forces them to ruff and spend trumps'],

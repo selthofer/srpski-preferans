@@ -1464,5 +1464,279 @@ test('Regresija ruke #39: tačna iPREF istinita licitacija, estimateSansPower, 2
   assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(kontraZovemEng), `Ostala ćirilica u ENG kontra/zovem: ${kontraZovemEng}`);
 });
 
+// ---------------------------------------------------------------------------
+// 12. REGRESIJA RUKE #42 I #46, UBRZANA IGRA BOTOVA I POTVRDA ZA NOVU PARTIJU
+// ---------------------------------------------------------------------------
+test('Regresija ruke #42/#46, ubrzana igra između botova (solo) i potvrda za Novu partiju', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(
+    /id="btn-new-match"[^>]*class="[^"]*ml-auto/.test(html),
+    'Dugme Нова партија mora imati ml-auto radi razdvajanja od dugmeta Табла na telefonu'
+  );
+  assert.ok(html.includes('id="modal-confirm-new-match"'), 'Nedostaje modal potvrde za Novu partiju');
+  assert.ok(html.includes('id="cfg-fast-bot-hands"'), 'Nedostaje opcija #cfg-fast-bot-hands u Podešavanjima');
+
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+
+  const makeEl = (tag = 'div', id = '') => {
+    const classes = new Set();
+    const attrs = {};
+    const listeners = {};
+    const el = {
+      tagName: String(tag).toUpperCase(), id,
+      style: { setProperty() {} }, dataset: {}, children: [],
+      textContent: '', _innerHTML: '', value: '', checked: false, disabled: false,
+      offsetHeight: 56, className: '',
+      classList: {
+        add(...cs) { cs.forEach(c => classes.add(c)); },
+        remove(...cs) { cs.forEach(c => classes.delete(c)); },
+        toggle(c, force) {
+          const next = force === undefined ? !classes.has(c) : Boolean(force);
+          if (next) classes.add(c); else classes.delete(c);
+          return next;
+        },
+        contains(c) { return classes.has(c); }
+      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+      click() { (listeners.click || []).forEach(fn => fn({ currentTarget: el, preventDefault() {} })); },
+      appendChild(child) { el.children.push(child); return child; },
+      querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+      scrollIntoView() {}
+    };
+    Object.defineProperty(el, 'innerHTML', {
+      get() { return el._innerHTML; },
+      set(v) { el._innerHTML = String(v); if (v === '') el.children = []; }
+    });
+    Object.defineProperty(el, 'options', { get() { return el.children; } });
+    return el;
+  };
+  const els = {};
+  const getEl = (id) => (els[id] = els[id] || makeEl('div', id));
+  const headerEl = makeEl('header', 'top-header');
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', style: { setProperty() {} } },
+      body: makeEl('body'),
+      getElementById: getEl,
+      querySelector: (sel) => sel === 'header' ? headerEl : null,
+      querySelectorAll: () => [],
+      createElement: (tag) => makeEl(tag),
+      createTreeWalker: () => ({ nextNode: () => null }),
+      addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 412,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t23 = {
+      getConfigs: () => ({ room: roomConfig, display: displayConfig, solo: soloAssistConfig }),
+      setState(m, h, diff) {
+        match = m; hand = h;
+        soloAssistConfig.botDifficulty = diff || 'hard';
+        soloAssistConfig.beginnerMode = true;
+        coachCache = { key: '', value: null };
+      },
+      getMatch: () => match,
+      getHand: () => hand,
+      getLastSummary: () => lastSummary,
+      runCoach() { coachCache = { key: '', value: null }; return getBeginnerAdvice(); },
+      runBotTalon: (p) => botTakeTalonAndDeclare(p),
+      startPlay: () => startPlayingPhase(),
+      exactEng: (s) => ENG_EXACT[s],
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t23;
+  const { room, display, solo } = api.getConfigs();
+
+  // 1) Ruka #46 regresija (5 uzastopnih pokretanja): Savetnik preporučuje Herc ♥ i bacanje dva pika (>= 55%)
+  const h46Cards12 = [
+    card('PIK', '7'), card('PIK', '8'), card('PIK', '10'),
+    card('KARO', '9'),
+    card('TREF', '7'), card('TREF', '10'), card('TREF', 'J'), card('TREF', 'Q'),
+    card('HERC', 'J'), card('HERC', 'Q'), card('HERC', 'K'), card('HERC', 'A')
+  ];
+  for (let r = 0; r < 5; r++) {
+    const m46 = makeMatch({ handNumber: 46 });
+    const h46 = {
+      phase: 'DISCARD', dealer: 0, forehand: 1, declarer: 0, turn: 0, currentBid: 4,
+      isHandGame: false, isUnrefedPikTalon: false, talonRevealed: true,
+      talon: [card('PIK', '10'), card('PIK', '7')], originalTalon: [card('PIK', '10'), card('PIK', '7')],
+      bidHistory: [], callHistory: [], following: [true, false, false], activePlayers: [0, 1, 2],
+      currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0], trickLog: [],
+      playedCardIds: new Set(), voidSuits: Rules.createEmptyVoidSuits(),
+      shownSuit: { 0: null, 1: null, 2: null }, hands: [h46Cards12.slice(), [], []]
+    };
+    api.setState(m46, h46, 'hard');
+    const adv = api.runCoach();
+    assert.ok(adv && adv.text.includes('Херц'), `Pokušaj #${r + 1}: Očekivan Herc, dobijeno: ${adv && adv.text}`);
+    assert.ok(!adv.text.includes('Треф'), `Pokušaj #${r + 1}: Ne sme preporučiti Tref: ${adv.text}`);
+    assert.equal(adv.recommendedCardIds.length, 2);
+    assert.ok(adv.recommendedCardIds.every(id => id.startsWith('PIK_')), `Pokušaj #${r + 1}: Treba baciti dva pika, dobijeno ${adv.recommendedCardIds}`);
+    assert.ok(!adv.recommendedCardIds.includes('KARO_9'), `Pokušaj #${r + 1}: Ne sme baciti 9♦`);
+    const probMatch = adv.text.match(/пролаз (\d+)%/);
+    assert.ok(probMatch && Number(probMatch[1]) >= 50, `Pokušaj #${r + 1}: Očekivan prolaz ≥50%, dobijeno: ${adv.text}`);
+  }
+  // botTakeTalonAndDeclare sa istih 12 karata (10 u ruci + 2 u talonu) bira HERC
+  const m46Bot = makeMatch({ handNumber: 46 });
+  const h46Bot = {
+    phase: 'DISCARD', dealer: 1, forehand: 2, declarer: 1, turn: 1, currentBid: 4,
+    isHandGame: false, isUnrefedPikTalon: false, talonRevealed: true,
+    talon: [card('PIK', '10'), card('PIK', '7')], originalTalon: [card('PIK', '10'), card('PIK', '7')],
+    bidHistory: [], callHistory: [], bubbles: ['', '', ''], following: [false, true, false], activePlayers: [0, 1, 2],
+    currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0], trickLog: [],
+    playedCardIds: new Set(), voidSuits: Rules.createEmptyVoidSuits(),
+    shownSuit: { 0: null, 1: null, 2: null },
+    hands: [[], h46Cards12.filter(c => c.id !== 'PIK_10' && c.id !== 'PIK_7'), []]
+  };
+  api.setState(m46Bot, h46Bot, 'hard');
+  api.runBotTalon(1);
+  assert.equal(api.getHand().gameType, 'HERC', `botTakeTalonAndDeclare treba da izabere HERC, dobijeno ${api.getHand().gameType}`);
+
+  // 2) Ruka #42 regresija: singl adut J♣ i objašnjenje Savetnika
+  const h42Ti = [
+    card('PIK', '9'), card('PIK', 'K'),
+    card('KARO', '8'), card('KARO', '10'), card('KARO', 'J'), card('KARO', 'A'),
+    card('TREF', 'J'),
+    card('HERC', '7'), card('HERC', '9'), card('HERC', 'K')
+  ];
+  const m42 = makeMatch({ handNumber: 42 });
+  const h42 = {
+    phase: 'PLAYING', dealer: 2, forehand: 0, declarer: 2, turn: 0, gameType: 'TREF',
+    isHandGame: false, isUnrefedPikTalon: false, kontraFactor: 1, kontraGiver: null, inviter: null,
+    originalTalon: [card('TREF', 'Q'), card('KARO', '9')], bidHistory: [], callHistory: [],
+    following: [true, false, true], activePlayers: [0, 2], currentTrick: [],
+    trickNumber: 1, tricksWon: [0, 0, 0], trickLog: [], playedCardIds: new Set(),
+    voidSuits: Rules.createEmptyVoidSuits(), shownSuit: { 0: null, 1: null, 2: null },
+    hands: [h42Ti, new Array(10).fill(card('PIK', '7')), new Array(10).fill(card('PIK', '7'))]
+  };
+  api.setState(m42, h42, 'hard');
+  let sawSingletonTip = false;
+  for (let i = 0; i < 5; i++) {
+    const adv42 = api.runCoach();
+    if (adv42 && adv42.recommendedCardId === 'TREF_J' && adv42.text.includes('Сингл адут (J♣)')) {
+      sawSingletonTip = true;
+      const engTip = api.toEng(adv42.text);
+      assert.ok(engTip.includes('Singleton trump (J♣)'), engTip);
+      assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(engTip), `Ostala ćirilica u ENG singl adut savetu: ${engTip}`);
+      break;
+    }
+  }
+  assert.equal(sawSingletonTip, true, 'Savetnik u Ruci #42 treba da preporuči J♣ uz objašnjenje Сингл адут (J♣)');
+
+  // 3) Ubrzana igra između botova — izolacija u soloAssistConfig + funkcionalni test
+  assert.equal('fastBotOnlyHands' in solo, true, 'fastBotOnlyHands mora biti u soloAssistConfig');
+  assert.equal('fastBotOnlyHands' in display, false, 'fastBotOnlyHands NE sme biti u displayConfig');
+  assert.equal('fastBotOnlyHands' in room, false, 'fastBotOnlyHands NE sme biti u roomConfig');
+
+  const deck = Rules.SUITS.flatMap(s => Rules.RANKS.map(r => card(s, r)));
+  const buildBotOnlyHand = () => ({
+    phase: 'FOLLOW_STATEMENTS', dealer: 2, forehand: 0, declarer: 1, turn: 1, gameType: 'HERC',
+    isHandGame: false, isUnrefedPikTalon: false, isRefeHand: false, contractValue: 4,
+    kontraFactor: 1, kontraGiver: null, inviter: null, talonRevealed: true,
+    originalTalon: deck.slice(30, 32), discarded: deck.slice(30, 32),
+    bidHistory: [], callHistory: [], bubbles: ['', '', ''],
+    following: [false, true, true], callDecisions: ['PASS', 'FOLLOW', 'FOLLOW'], callOrder: [2, 0], callIndex: 1,
+    activePlayers: [1, 2], currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0],
+    trickLog: [], trickResolving: false, playedCardIds: new Set(),
+    voidSuits: Rules.createEmptyVoidSuits(), shownSuit: { 0: null, 1: null, 2: null },
+    hands: [deck.slice(0, 10), deck.slice(10, 20), deck.slice(20, 30)],
+    originalHands: [deck.slice(0, 10), deck.slice(10, 20), deck.slice(20, 30)]
+  });
+
+  // Kad je isključeno (podrazumevano), partija ostaje u PLAYING
+  getEl('modal-settings').classList.add('hidden');
+  getEl('btn-settings').click();
+  assert.equal(getEl('cfg-fast-bot-hands').checked, false);
+  const mOff = makeMatch({ handNumber: 3 });
+  api.setState(mOff, buildBotOnlyHand(), 'hard');
+  api.startPlay();
+  assert.equal(api.getHand().phase, 'PLAYING', 'Kad je opcija isključena, ruka botova ostaje PLAYING');
+
+  // Uključivanje preko Podešavanja
+  getEl('cfg-bula').value = '100';
+  getEl('cfg-refe').value = '2';
+  getEl('cfg-talon-delay').value = 'manual';
+  getEl('cfg-bid-history').checked = true;
+  getEl('cfg-summary-history').checked = true;
+  getEl('cfg-fast-bot-hands').checked = true;
+  getEl('btn-save-settings').click();
+  assert.equal(solo.fastBotOnlyHands, true, 'Podešavanje fastBotOnlyHands mora biti sačuvano');
+
+  // Sinhroni završetak ruke između botova (< 200ms) sa prikazom izvornog deljenja
+  const mFast = makeMatch({ handNumber: 4 });
+  api.setState(mFast, buildBotOnlyHand(), 'hard');
+  const t0 = Date.now();
+  api.startPlay();
+  const elapsed = Date.now() - t0;
+  assert.equal(api.getHand().phase, 'DONE', 'Ubrzana ruka botova mora se završiti sinhrono u DONE');
+  assert.ok(elapsed < 200, `Ubrzana Hard ruka mora biti < 200ms, trajala je ${elapsed}ms`);
+  assert.equal(api.getMatch().history.length, 1);
+  assert.ok(api.getMatch().history[0].trickLog.length >= 5 && api.getMatch().history[0].trickLog.length <= 10);
+  const sum = api.getLastSummary();
+  assert.ok(sum && sum.bodyHtml.includes('Изворно дељење'), 'Sažetak ubrzane ruke mora prikazati izvorno deljenje karata');
+
+  // Kad korisnik učestvuje, opcija NE preskače ruku
+  const mHuman = makeMatch({ handNumber: 5 });
+  const hHuman = buildBotOnlyHand();
+  hHuman.following = [true, true, false];
+  api.setState(mHuman, hHuman, 'hard');
+  api.startPlay();
+  assert.equal(api.getHand().phase, 'PLAYING', 'Kad igrač učestvuje, fastBotOnlyHands NE sme da ubrza ruku');
+
+  // 4) Potvrda za dugme Нова партија
+  getEl('modal-confirm-new-match').classList.add('hidden');
+  getEl('btn-new-match').click();
+  assert.equal(getEl('modal-confirm-new-match').classList.contains('hidden'), false, 'Klik na Нова партија tokom aktivne partije mora otvoriti modal potvrde');
+  assert.equal(api.getMatch().handNumber, 5, 'Aktivna partija NE sme biti obrisana pre potvrde');
+
+  getEl('btn-cancel-new-match').click();
+  assert.equal(getEl('modal-confirm-new-match').classList.contains('hidden'), true);
+  assert.equal(api.getMatch().handNumber, 5, 'Odustani mora sačuvati aktivnu partiju');
+
+  getEl('btn-new-match').click();
+  getEl('btn-confirm-new-match').click();
+  assert.equal(getEl('modal-confirm-new-match').classList.contains('hidden'), true);
+  assert.equal(api.getMatch().handNumber, 1, 'Potvrda mora pokrenuti novu partiju od ruke #1');
+
+  // Kada je partija već završena (match.over === true), resetuje odmah bez modala
+  const mOver = makeMatch({ handNumber: 12, over: true });
+  api.setState(mOver, { ...hHuman, phase: 'DONE' }, 'standard');
+  getEl('modal-confirm-new-match').classList.add('hidden');
+  getEl('btn-new-match').click();
+  assert.equal(getEl('modal-confirm-new-match').classList.contains('hidden'), true, 'Završena partija ne treba modal potvrde');
+  assert.equal(api.getMatch().handNumber, 1);
+
+  // 5) ENG prevodi novih oznaka bez ćirilice
+  for (const k of [
+    '⚡ Убрзај игру између ботова (кад не учествујеш)',
+    'Почети нову партију?',
+    'Тренутна партија је у току — покретање нове партије ће обрисати актуелне буле, супе и историју ове партије.',
+    'Одустани',
+    'Да, нова партија'
+  ]) {
+    const tr = api.exactEng(k);
+    assert.ok(tr && !/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(tr), `Neispravan ENG prevod za: ${k} -> ${tr}`);
+  }
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);
