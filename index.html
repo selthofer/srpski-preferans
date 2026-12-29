@@ -469,6 +469,22 @@
     }
     .mini-card.red { color: #c81e1e; }
     .mini-card.black { color: #18181b; }
+    .coach-suit-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+      margin: 0 1px;
+      border-radius: 4px;
+      background: #fffdf9;
+      border: 1px solid rgba(15, 23, 42, 0.24);
+      font-weight: 800;
+      line-height: 1.25;
+      vertical-align: baseline;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    }
+    .coach-suit-chip.red { color: #c81e1e; }
+    .coach-suit-chip.black { color: #18181b; }
     .hand-fan {
       display: flex;
       flex-wrap: wrap;
@@ -635,10 +651,10 @@
           <div id="coach-box" class="hidden w-full max-w-xl xl:max-w-2xl bg-indigo-950/90 border border-indigo-400/45 rounded-xl px-3.5 py-2.5 text-left shadow-lg space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-[11px] font-bold text-indigo-300 uppercase tracking-wide">🎓 Саветник (мод Почетник)</span>
-              <span id="coach-action-badge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide border shadow-sm"></span>
+              <span id="coach-action-badge" data-no-i18n="true" class="hidden inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide border shadow-sm"></span>
             </div>
-            <p id="coach-text" class="text-xs sm:text-sm text-indigo-100/95 leading-snug"></p>
-            <p id="coach-partner-note" class="hidden text-[11px] sm:text-xs text-amber-200/95 bg-indigo-900/60 border border-indigo-400/30 rounded-lg px-2.5 py-1.5 leading-snug"></p>
+            <p id="coach-text" data-no-i18n="true" class="text-xs sm:text-sm text-indigo-100/95 leading-snug"></p>
+            <p id="coach-partner-note" data-no-i18n="true" class="hidden text-[11px] sm:text-xs text-amber-200/95 bg-indigo-900/60 border border-indigo-400/30 rounded-lg px-2.5 py-1.5 leading-snug"></p>
           </div>
 
           <!-- Context Action Panel -->
@@ -4222,7 +4238,8 @@
           const avgTricks = +rawAvg.toFixed(1);
           const winProb = Math.round((wins / deals.length) * 100);
           // U adutskoj igri/Sansu ne bacaj Q/K/A zbog malog MC šuma ako ne donosi stvarnu prednost
-          const honorPenalty = !isBetl ? ((disc2[0].value >= 5 ? 0.12 : 0) + (disc2[1].value >= 5 ? 0.12 : 0)) : 0;
+          const honorPenOf = (c) => (c.value >= 6 ? 0.22 : (c.value === 5 ? 0.12 : 0));
+          const honorPenalty = !isBetl ? (honorPenOf(disc2[0]) + honorPenOf(disc2[1])) : 0;
           const effAvg = isBetl ? rawAvg : (rawAvg - honorPenalty);
           const discValSum = disc2[0].value + disc2[1].value;
           const isBetter = !best ||
@@ -5404,39 +5421,7 @@
           bidBox.classList.add('hidden');
         }
 
-        // Coach Box
-        const advice = getBeginnerAdvice();
-        const coachBox = document.getElementById('coach-box');
-        const coachBadge = document.getElementById('coach-action-badge');
-        const partnerNoteEl = document.getElementById('coach-partner-note');
-        if (advice) {
-          if (coachBadge) {
-            if (advice.actionLabel) {
-              const toneCls = {
-                neutral: 'bg-slate-800 text-slate-100 border-slate-400/60',
-                amber: 'bg-amber-400 text-slate-950 border-amber-200',
-                violet: 'bg-violet-500 text-white border-violet-200',
-                emerald: 'bg-emerald-400 text-slate-950 border-emerald-200',
-                rose: 'bg-rose-500 text-white border-rose-200'
-              }[advice.actionTone || 'neutral'] || 'bg-slate-800 text-slate-100 border-slate-400/60';
-              coachBadge.textContent = advice.actionLabel;
-              coachBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide border shadow-sm ${toneCls}`;
-              coachBadge.classList.remove('hidden');
-            } else {
-              coachBadge.classList.add('hidden');
-            }
-          }
-          document.getElementById('coach-text').textContent = advice.text;
-          if (advice.partnerNote) {
-            partnerNoteEl.textContent = advice.partnerNote;
-            partnerNoteEl.classList.remove('hidden');
-          } else {
-            partnerNoteEl.classList.add('hidden');
-          }
-          coachBox.classList.remove('hidden');
-        } else {
-          coachBox.classList.add('hidden');
-        }
+        renderCoachBox();
 
         renderCenterBoard();
         renderActionPanel();
@@ -5447,6 +5432,64 @@
         updateUndoButton();
         saveActiveMatchState();
         applyLanguageToDOM();
+      }
+
+      function formatSuitHtml(raw) {
+        if (!raw) return '';
+        const esc = String(raw)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+        return esc.replace(/(10|[789JQKA])?([♠♣♥♦])/g, (match, rank, sym, offset, full) => {
+          const validRank = rank && (offset === 0 || !/[A-Za-z0-9]/.test(full[offset - 1]));
+          const prefix = rank && !validRank ? rank : '';
+          const token = validRank ? `${rank}${sym}` : sym;
+          const colorCls = (sym === '♥' || sym === '♦') ? 'red' : 'black';
+          return `${prefix}<span class="coach-suit-chip ${colorCls}">${token}</span>`;
+        });
+      }
+
+      function renderCoachBox() {
+        const advice = getBeginnerAdvice();
+        const coachBox = document.getElementById('coach-box');
+        if (!coachBox) return;
+        const coachBadge = document.getElementById('coach-action-badge');
+        const coachTextEl = document.getElementById('coach-text');
+        const partnerNoteEl = document.getElementById('coach-partner-note');
+        const tr = (s) => {
+          try { return translateText(s); } catch (e) { return s; }
+        };
+        if (advice) {
+          if (coachBadge) {
+            if (advice.actionLabel) {
+              const toneCls = {
+                neutral: 'bg-slate-800 text-slate-100 border-slate-400/60',
+                amber: 'bg-amber-400 text-slate-950 border-amber-200',
+                violet: 'bg-violet-500 text-white border-violet-200',
+                emerald: 'bg-emerald-400 text-slate-950 border-emerald-200',
+                rose: 'bg-rose-500 text-white border-rose-200'
+              }[advice.actionTone || 'neutral'] || 'bg-slate-800 text-slate-100 border-slate-400/60';
+              coachBadge.innerHTML = formatSuitHtml(tr(advice.actionLabel));
+              coachBadge.className = `inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide border shadow-sm ${toneCls}`;
+              coachBadge.classList.remove('hidden');
+            } else {
+              coachBadge.classList.add('hidden');
+            }
+          }
+          if (coachTextEl) coachTextEl.innerHTML = formatSuitHtml(tr(advice.text));
+          if (partnerNoteEl) {
+            if (advice.partnerNote) {
+              partnerNoteEl.innerHTML = formatSuitHtml(tr(advice.partnerNote));
+              partnerNoteEl.classList.remove('hidden');
+            } else {
+              partnerNoteEl.classList.add('hidden');
+            }
+          }
+          coachBox.classList.remove('hidden');
+        } else {
+          coachBox.classList.add('hidden');
+        }
       }
 
       function syncScoreboardLayout(scrollOnMobile = false) {
@@ -6897,6 +6940,7 @@
         currentLang = lang;
         try { localStorage.setItem('srpski_preferans_lang', lang); } catch (e) {}
         updateLangButtons();
+        if (hand) renderCoachBox();
         applyLanguageToDOM();
       }
 

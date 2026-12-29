@@ -2228,7 +2228,8 @@ test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (acti
       runCoach() { coachCache = { key: '', value: null }; return getBeginnerAdvice(); },
       runBotBid: (p) => botBid(p),
       getHand: () => hand,
-      toEng: (s) => cirToEng(s)
+      toEng: (s) => cirToEng(s),
+      fmtSuit: (s) => formatSuitHtml(s)
     };
   `;
   const lastIifeIdx = mainScript.lastIndexOf('})();');
@@ -2331,6 +2332,15 @@ test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (acti
     const eng = api.toEng(s);
     assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(eng), `Ostala ćirilica u ENG prevodu za "${s}": ${eng}`);
   }
+
+  // 6) formatSuitHtml boji ♦/♥ crveno, a ♠/♣ crno (i kao karte 10♦/9♥/K♠ i kao samostalne znakove ♣)
+  const badgeHtml = api.fmtSuit('SAVET: IZBACI 10♦ i 9♥');
+  assert.ok(badgeHtml.includes('<span class="coach-suit-chip red">10♦</span>'), badgeHtml);
+  assert.ok(badgeHtml.includes('<span class="coach-suit-chip red">9♥</span>'), badgeHtml);
+  const textHtml = api.fmtSuit('Odbacivanje za Tref ♣: izbaci K♠ i 9♥');
+  assert.ok(textHtml.includes('<span class="coach-suit-chip black">♣</span>'), textHtml);
+  assert.ok(textHtml.includes('<span class="coach-suit-chip black">K♠</span>'), textHtml);
+  assert.ok(textHtml.includes('<span class="coach-suit-chip red">9♥</span>'), textHtml);
 });
 
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
