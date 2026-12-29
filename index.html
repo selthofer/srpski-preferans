@@ -3036,6 +3036,7 @@
           allPass: false,
           noPlay: false,
           declarer: decl,
+          gameType: hand.gameType,
           gameName: `${g.name}${hand.isHandGame ? ' (игра)' : ''}`,
           v: rawV,
           appliedV: capInfo.appliedReduction,
@@ -3047,6 +3048,9 @@
           kontraGiver: hand.kontraGiver,
           tricksWon: [...hand.tricksWon],
           declPassed,
+          fallenDefenders: [...fallenDefenders],
+          odlazakTakenBy: null,
+          odlazakFrom: null,
           bidHistory: hand.bidHistory.map(b => ({ ...b })),
           callHistory: (hand.callHistory || []).map(c => ({ ...c })),
           talonCards: (hand.talonRevealed && !hand.isHandGame && hand.originalTalon) ? hand.originalTalon.map(c => ({ ...c })) : [],
@@ -3098,6 +3102,10 @@
 
       function executeOdlazakUBulu() {
         if (!Rules.applyOdlazakUBulu(match, lastHandOdlazak)) return;
+        if (match && Array.isArray(match.history) && match.history.length > 0 && match.history[0].handNumber === match.handNumber) {
+          match.history[0].odlazakTakenBy = lastHandOdlazak.otherDef;
+          match.history[0].odlazakFrom = lastHandOdlazak.fallen;
+        }
         sfx.bid();
         renderSummaryOdlazakArea();
         renderAll();
@@ -5988,6 +5996,18 @@
           const refeText = item.isRefeHand ? ' • Рефе ×2' : '';
           const tricksText = item.noPlay ? 'Без игре' : `Штихови: Јован ${item.tricksWon[2]}, Ти ${item.tricksWon[0]}, Милан ${item.tricksWon[1]}`;
 
+          const fallenDefs = Rules.getHistoryFallenDefenders(item);
+          const fallenNames = fallenDefs.map(p => PLAYERS[p]).join(', ');
+          const fallenReason = item.kontraFactor > 1 ? 'контра' : (item.inviter !== null && item.inviter !== undefined ? 'звао' : 'пратилац');
+          const odlazakNote = (item.odlazakTakenBy !== null && item.odlazakTakenBy !== undefined)
+            ? ` • преузео ${PLAYERS[item.odlazakTakenBy]}` : '';
+          const fallenBadgeHtml = fallenDefs.length > 0
+            ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/35">Пад: ${fallenNames}</span>`
+            : '';
+          const fallenLineHtml = fallenDefs.length > 0
+            ? `<div class="text-[11px] text-rose-300 font-medium">${fallenDefs.length > 1 ? 'Пад пратилаца' : 'Пад пратиоца'}: <strong>${fallenNames}</strong> (${fallenReason}, +${item.v} б.)${odlazakNote}</div>`
+            : '';
+
           let detailHtml = '';
           if (soloAssistConfig.detailedHistory) {
             const bidTalonHtml = fmtBidAndTalon();
@@ -6005,13 +6025,17 @@
             }
           }
           return `<div class="bg-slate-950/70 border border-slate-800/90 rounded-lg px-2.5 py-2 space-y-1">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="font-bold text-white">Рука #${item.handNumber} • ${PLAYERS[item.declarer]} (${item.gameName})</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${item.declPassed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${item.declPassed ? 'Прошао' : 'Пао'}</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${item.declPassed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${item.declPassed ? 'Прошао' : 'Пао'}</span>
+                ${fallenBadgeHtml}
+              </div>
             </div>
             <div class="text-[11px] text-slate-300">v = <strong>${item.v}</strong>${item.appliedV !== item.v ? ` (огр. ${item.appliedV})` : ''}${refeText}${kontraText}</div>
             <div class="text-[11px] text-slate-400">Ишли: <span class="text-slate-200">${followersText}</span>${inviteText}</div>
             <div class="text-[11px] text-slate-400">${tricksText}</div>
+            ${fallenLineHtml}
             ${detailHtml}
           </div>`;
         }).join('');
@@ -6720,6 +6744,13 @@
           [/Јака рука без талона \(([^)]+)\): отвори мени „Игра ▾“ и пријави „([^“]+)“\./g, 'Strong hand without talon ($1): open "Hand ▾" menu and declare "$2".'],
           [/Вредност из руке је (\d+) \(\+1 у односу на талон\), без откривања талона\./g, 'Hand-game value is $1 (+1 over talon), without revealing the talon.'],
           [/На Игра-пик контра није дозвољена\./g, 'Kontra is not allowed on Hand-Pik.'],
+          [/Пад пратилаца:/g, 'Defenders set:'],
+          [/Пад пратиоца:/g, 'Defender set:'],
+          [/Пад:\s*/g, 'Set: '],
+          [/• преузео\s+/g, '• taken by '],
+          [/\(контра,\s*\+(\d+)\s*б\.\)/g, '(kontra, +$1 b.)'],
+          [/\(звао,\s*\+(\d+)\s*б\.\)/g, '(invited, +$1 b.)'],
+          [/\(пратилац,\s*\+(\d+)\s*б\.\)/g, '(defender, +$1 b.)'],
           [/Рука #(\d+)\s*•\s*Була (\d+)\s*•\s*iPREF правила/g, 'Hand #$1 • Bula $2 • iPREF Rules'],
           [/Штих (\d+)\/10/g, 'Trick $1/10'],
           [/Збир була:\s*(-?\d+)/g, 'Bula Sum: $1'],

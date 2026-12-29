@@ -420,6 +420,29 @@
   }
 
   /**
+   * Vraća listu pratilaca koji su pali u zabeleženoj ruci iz match.history.
+   * Radi i za istorijske (ranije sačuvane) ruke koje nemaju eksplicitno polje `fallenDefenders`,
+   * tako što retroaktivno primenjuje tačno iPREF pravilo iz `determineFallenDefenders`.
+   */
+  function getHistoryFallenDefenders(item) {
+    if (!item || item.allPass || item.noPlay) return [];
+    if (Array.isArray(item.fallenDefenders)) return item.fallenDefenders;
+    const defenders = Array.isArray(item.followers) ? item.followers : [];
+    const tricksWon = Array.isArray(item.tricksWon) ? item.tricksWon : [0, 0, 0];
+    const inferredGameType = item.gameType
+      || (/Бетл|Betl/i.test(String(item.gameName || '')) ? 'BETL' : 'PIK');
+    return determineFallenDefenders({
+      gameType: inferredGameType,
+      declPassed: Boolean(item.declPassed),
+      kontraFactor: item.kontraFactor || 1,
+      kontraGiver: item.kontraGiver !== undefined ? item.kontraGiver : null,
+      inviter: item.inviter !== undefined ? item.inviter : null,
+      defenders,
+      tricksWon
+    });
+  }
+
+  /**
    * Ograničenje smanjenja bule odigravača da zbir bula sva 3 igrača nikad ne ode ispod 0 (iPREF od. 12).
    * Poziva se NAKON što su padovi pratilaca iz iste ruke već dodati u `bule`.
    */
@@ -1002,6 +1025,7 @@
     applyAcceptedOfferTricks,
     evaluateOpenCardsOffer,
     determineFallenDefenders,
+    getHistoryFallenDefenders,
     applyBulaPassWithCap,
     scoreNoPlayHand,
     scorePlayedHand,

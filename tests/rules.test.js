@@ -2459,5 +2459,112 @@ test('Ruka #34 (doslednost Savetnika kroz licitaciju): hand.coachBidPlan spreča
   }
 });
 
+test('Istorija ruku (površna i detaljna): prikaz pada pratioca za nove i istorijske partije + ENG prevod', () => {
+  // 1) Retroaktivna rekonstrukcija na starim zapisima (bez fallenDefenders i gameType)
+  // a) 2 igrača (Sam): pratilac uzeo samo 1 štih -> pao!
+  assert.deepEqual(
+    Rules.getHistoryFallenDefenders({
+      handNumber: 1, allPass: false, noPlay: false, declarer: 0, gameName: 'Херц ♥',
+      v: 8, followers: [1], inviter: null, kontraFactor: 1, kontraGiver: null,
+      tricksWon: [9, 1, 0], declPassed: true
+    }),
+    [1]
+  );
+
+  // b) 3 igrača normalno: odigravač 7 štihova, pratioci zajedno 3 (Jovan 2, Milan 1) -> pada samo Milan (1)!
+  assert.deepEqual(
+    Rules.getHistoryFallenDefenders({
+      handNumber: 2, allPass: false, noPlay: false, declarer: 0, gameName: 'Каро ♦',
+      v: 6, followers: [1, 2], inviter: null, kontraFactor: 1, kontraGiver: null,
+      tricksWon: [7, 1, 2], declPassed: true
+    }),
+    [1]
+  );
+
+  // c) 3 igrača Zovem: pozivač je Jovan (2), pratioci ukupno 3 štiha (Jovan 2, Milan 1) -> pada samo pozivač Jovan (2)!
+  assert.deepEqual(
+    Rules.getHistoryFallenDefenders({
+      handNumber: 3, allPass: false, noPlay: false, declarer: 0, gameName: 'Треф ♣',
+      v: 10, followers: [1, 2], inviter: 2, kontraFactor: 1, kontraGiver: null,
+      tricksWon: [7, 1, 2], declPassed: true
+    }),
+    [2]
+  );
+
+  // d) Kontra na Betlu: odigravač prošao (0 štihova) -> pada davalac kontre!
+  assert.deepEqual(
+    Rules.getHistoryFallenDefenders({
+      handNumber: 4, allPass: false, noPlay: false, declarer: 0, gameName: 'Бетл',
+      v: 24, followers: [1, 2], inviter: null, kontraFactor: 2, kontraGiver: 1,
+      tricksWon: [0, 6, 4], declPassed: true
+    }),
+    [1]
+  );
+
+  // e) Betl bez kontre: odigravač prošao -> nijedan pratilac ne pada!
+  assert.deepEqual(
+    Rules.getHistoryFallenDefenders({
+      handNumber: 5, allPass: false, noPlay: false, declarer: 0, gameName: 'Бетл',
+      v: 12, followers: [1, 2], inviter: null, kontraFactor: 1, kontraGiver: null,
+      tricksWon: [0, 5, 5], declPassed: true
+    }),
+    []
+  );
+
+  // f) Eksplicitno sačuvan fallenDefenders niz ima prednost
+  assert.deepEqual(
+    Rules.getHistoryFallenDefenders({
+      handNumber: 6, allPass: false, noPlay: false, fallenDefenders: [0, 2]
+    }),
+    [0, 2]
+  );
+
+  // 2) Provera ENG prevoda za nove linije pada pratioca u index.html
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(html.includes('Rules.getHistoryFallenDefenders(item)'), 'renderScoreboard mora koristiti Rules.getHistoryFallenDefenders');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => ({
+    className: '',
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {}, backgroundImage: '' },
+    dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { return c; }, textContent: '', innerHTML: '', title: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', dataset: {}, style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: { PreferansRules: Rules, addEventListener() {}, innerWidth: 412, AudioContext: null, webkitAudioContext: null }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + 'globalThis.__t30Eng = (s) => cirToEng(s);' + mainScript.slice(lastIifeIdx), sandbox);
+
+  for (const line of [
+    'Пад: Милан',
+    'Пад пратиоца: Милан (контра, +12 б.)',
+    'Пад пратиоца: Јован (звао, +8 б.) • преузео Ти',
+    'Пад пратилаца: Јован, Милан (пратилац, +6 б.)'
+  ]) {
+    const eng = sandbox.__t30Eng(line);
+    assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(eng), `Ostala ćirilica u ENG prevodu za "${line}": ${eng}`);
+  }
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);
