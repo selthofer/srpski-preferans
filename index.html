@@ -178,6 +178,93 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
       flex-shrink: 0;
     }
+    .card-face-preview {
+      width: 30px;
+      height: 44px;
+      border-radius: 5px;
+      border: 1px solid #d6cfc0;
+      background: linear-gradient(160deg, #fffdf9 0%, #f5f1e6 100%);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px;
+      color: #c81e1e;
+    }
+    .playing-card.medieval-court {
+      padding: max(2px, calc(var(--card-pad-y) - 1px)) max(3px, calc(var(--card-pad-x) - 1px));
+      gap: 2px;
+    }
+    .court-art-frame {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      position: relative;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #f8f4ea;
+      border: 1px solid rgba(24, 24, 27, 0.34);
+      box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.36);
+    }
+    .playing-card.red .court-art-frame {
+      border-color: rgba(185, 28, 28, 0.42);
+    }
+    .court-art-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 8%;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+    }
+    .court-suit-badge {
+      position: absolute;
+      right: 2px;
+      bottom: 1px;
+      font-size: max(10px, calc(var(--card-suit-sm) * 0.82));
+      line-height: 1;
+      font-weight: 800;
+      padding: 1px 2.5px;
+      border-radius: 3px;
+      background: rgba(255, 253, 249, 0.88);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+    }
+    .ace-ornate-frame {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      margin-top: 2px;
+      border-radius: 4px;
+      border: 1px solid rgba(196, 154, 48, 0.55);
+      background: radial-gradient(circle at center, rgba(218, 177, 72, 0.14) 0%, rgba(255, 253, 249, 0) 72%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .ace-ornate-frame::before {
+      content: '✦';
+      position: absolute;
+      top: 1px;
+      left: 3px;
+      font-size: 7px;
+      line-height: 1;
+      color: rgba(180, 134, 34, 0.65);
+    }
+    .ace-ornate-frame::after {
+      content: '✦';
+      position: absolute;
+      bottom: 1px;
+      right: 3px;
+      font-size: 7px;
+      line-height: 1;
+      color: rgba(180, 134, 34, 0.65);
+    }
     /* Responsive 3-Mode Workspace Grid: Phone (<900px) -> Tablet/Laptop (900-1399px) -> Wide Desktop (1400px+) */
     .workspace-grid {
       display: grid;
@@ -746,6 +833,16 @@
 
         <div class="pt-2 border-t border-slate-800 space-y-3">
           <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Приказ стола (примењује се одмах)</div>
+          <div>
+            <label for="cfg-card-face" class="block text-xs text-slate-400 mb-1">Изглед карата (лице)</label>
+            <div class="flex items-center gap-2.5">
+              <div id="cfg-card-face-preview" class="card-face-preview" aria-hidden="true"></div>
+              <select id="cfg-card-face" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+                <option value="medieval" selected>Српски средњи век (Лазар, Милица, Обилић)</option>
+                <option value="classic">Класичне (крупни знаци)</option>
+              </select>
+            </div>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="cfg-card-back" class="block text-xs text-slate-400 mb-1">Полеђина карата (сто и 3D дељење)</label>
@@ -1065,6 +1162,7 @@
         showScoreboard: typeof window !== 'undefined' ? window.innerWidth >= 900 : true,
         voiceEnabled: false,
         voicePlayers: ['sr-RS', 'hr-HR', 'bs-BA'], // 0: Ти (Српски), 1: Милан (Хрватски), 2: Јован (Босански)
+        cardFaceStyle: 'medieval', // 'medieval' | 'classic'
         cardBackTheme: 'navy', // 'navy' | 'crimson'
         dealAnimation: 'full'  // 'full' | 'fast' | 'off'
       };
@@ -1611,6 +1709,9 @@
             if (Array.isArray(d.voicePlayers) && d.voicePlayers.length === 3 && d.voicePlayers.every(x => typeof x === 'string')) {
               displayConfig.voicePlayers = [...d.voicePlayers];
             }
+            if (d.cardFaceStyle === 'medieval' || d.cardFaceStyle === 'classic') {
+              displayConfig.cardFaceStyle = d.cardFaceStyle;
+            }
             if (d.cardBackTheme === 'navy' || d.cardBackTheme === 'crimson') {
               displayConfig.cardBackTheme = d.cardBackTheme;
             }
@@ -1637,8 +1738,25 @@
       loadPreferences();
 
       // =========================================================================
-      // 2b. UNIFIED CARD BACKS (2D + 3D) & 3D SHUFFLE/DEAL ORCHESTRATOR
+      // 2b. UNIFIED CARD FACES (MEDIEVAL SERBIA) & CARD BACKS (2D + 3D)
       // =========================================================================
+      const COURT_PORTRAITS = {
+        K: { src: './assets/cards/k.webp', titleCir: 'Цар Лазар' },
+        Q: { src: './assets/cards/q.webp', titleCir: 'Царица Милица' },
+        J: { src: './assets/cards/j.webp', titleCir: 'Милош Обилић' }
+      };
+
+      function updateCardFacePreview(style) {
+        const prev = document.getElementById('cfg-card-face-preview');
+        if (!prev) return;
+        const isMed = style !== 'classic';
+        if (isMed) {
+          prev.innerHTML = `<div style="display:flex;justify-content:space-between;width:100%;font-size:7px;font-weight:800;line-height:1;"><span>K</span><span>♥</span></div><div style="flex:1;width:100%;margin-top:1px;border-radius:2px;overflow:hidden;border:1px solid rgba(185,28,28,0.45);"><img src="./assets/cards/k.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:center 8%;display:block;" /></div>`;
+        } else {
+          prev.innerHTML = `<div style="display:flex;justify-content:space-between;width:100%;font-size:8px;font-weight:800;line-height:1;"><span>K</span><span>♥</span></div><div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;">♥</div>`;
+        }
+      }
+
       const DEALER_SEAT_NAMES = ['south', 'east', 'west'];
       let shuffleMod = null;
       let shuffleModPromise = null;
@@ -4720,21 +4838,62 @@
       function createCardEl(card, opts = {}) {
         const meta = SUIT_META[card.suit];
         const el = document.createElement('div');
+        const useMedieval = displayConfig.cardFaceStyle !== 'classic';
+        const court = useMedieval ? COURT_PORTRAITS[card.rank] : null;
+        const isOrnateAce = useMedieval && card.rank === 'A';
+
         el.className = `playing-card ${meta.color}`;
+        if (court) el.classList.add('medieval-court');
         if (opts.clickable) el.classList.add('clickable');
         if (opts.selected) el.classList.add('selected');
         if (opts.coachRec) el.classList.add('coach-rec');
         if (opts.disabled) el.classList.add('disabled-card');
         if (opts.animate) el.classList.add('trick-card-enter');
 
-        el.title = `${card.rank} ${meta.name} ${meta.symbol}`;
-        el.innerHTML = `
-          <div class="flex items-center justify-between leading-none w-full">
-            <span class="card-rank-txt">${card.rank}</span>
-            <span class="card-corner-suit">${meta.symbol}</span>
-          </div>
-          <div class="flex-1 flex items-center justify-center card-center-suit">${meta.symbol}</div>
-        `;
+        el.title = court
+          ? `${card.rank} ${meta.name} ${meta.symbol} — ${court.titleCir}`
+          : `${card.rank} ${meta.name} ${meta.symbol}`;
+
+        if (court) {
+          el.innerHTML = `
+            <div class="flex items-center justify-between leading-none w-full shrink-0">
+              <span class="card-rank-txt">${card.rank}</span>
+              <span class="card-corner-suit">${meta.symbol}</span>
+            </div>
+            <div class="court-art-frame">
+              <img src="${court.src}" alt="" draggable="false" loading="eager" decoding="async" class="court-art-img" />
+              <span class="court-suit-badge">${meta.symbol}</span>
+            </div>
+          `;
+          const imgEl = el.querySelector('.court-art-img');
+          if (imgEl) {
+            imgEl.addEventListener('error', () => {
+              const frame = imgEl.parentElement;
+              if (frame) {
+                frame.className = 'flex-1 flex items-center justify-center card-center-suit';
+                frame.innerHTML = meta.symbol;
+              }
+            }, { once: true });
+          }
+        } else if (isOrnateAce) {
+          el.innerHTML = `
+            <div class="flex items-center justify-between leading-none w-full shrink-0">
+              <span class="card-rank-txt">${card.rank}</span>
+              <span class="card-corner-suit">${meta.symbol}</span>
+            </div>
+            <div class="ace-ornate-frame">
+              <span class="card-center-suit">${meta.symbol}</span>
+            </div>
+          `;
+        } else {
+          el.innerHTML = `
+            <div class="flex items-center justify-between leading-none w-full">
+              <span class="card-rank-txt">${card.rank}</span>
+              <span class="card-corner-suit">${meta.symbol}</span>
+            </div>
+            <div class="flex-1 flex items-center justify-center card-center-suit">${meta.symbol}</div>
+          `;
+        }
         if (opts.onClick) el.addEventListener('click', opts.onClick);
         return el;
       }
@@ -5559,6 +5718,9 @@
       document.getElementById('btn-settings').addEventListener('click', () => {
         document.getElementById('cfg-bula').value = String(roomConfig.startingBula);
         document.getElementById('cfg-refe').value = String(roomConfig.refePerPlayer);
+        const cardFaceSel = document.getElementById('cfg-card-face');
+        if (cardFaceSel) cardFaceSel.value = String(displayConfig.cardFaceStyle || 'medieval');
+        updateCardFacePreview(displayConfig.cardFaceStyle || 'medieval');
         const cardBackSel = document.getElementById('cfg-card-back');
         if (cardBackSel) cardBackSel.value = String(displayConfig.cardBackTheme || 'navy');
         updateCardBackPreview(displayConfig.cardBackTheme || 'navy');
@@ -5582,6 +5744,10 @@
         if (diffSel) diffSel.value = String(soloAssistConfig.botDifficulty || 'standard');
         showModal('modal-settings');
       });
+      const cfgCardFaceEl = document.getElementById('cfg-card-face');
+      if (cfgCardFaceEl) {
+        cfgCardFaceEl.addEventListener('change', () => updateCardFacePreview(cfgCardFaceEl.value));
+      }
       const cfgCardBackEl = document.getElementById('cfg-card-back');
       if (cfgCardBackEl) {
         cfgCardBackEl.addEventListener('change', () => updateCardBackPreview(cfgCardBackEl.value));
@@ -5625,6 +5791,10 @@
         const changed = nb !== roomConfig.startingBula || nr !== roomConfig.refePerPlayer;
         roomConfig.startingBula = nb;
         roomConfig.refePerPlayer = nr;
+        const cardFaceSel = document.getElementById('cfg-card-face');
+        if (cardFaceSel && (cardFaceSel.value === 'medieval' || cardFaceSel.value === 'classic')) {
+          displayConfig.cardFaceStyle = cardFaceSel.value;
+        }
         const cardBackSel = document.getElementById('cfg-card-back');
         if (cardBackSel && (cardBackSel.value === 'navy' || cardBackSel.value === 'crimson')) {
           displayConfig.cardBackTheme = cardBackSel.value;
@@ -5887,6 +6057,9 @@
         '2 рефеа (уобичајено уз 100 була)': '2 refes (standard with 100 bula)',
         '3 рефеа': '3 refes',
         'Приказ стола (примењује се одмах)': 'Table Display (applies immediately)',
+        'Изглед карата (лице)': 'Card Face Style',
+        'Српски средњи век (Лазар, Милица, Обилић)': 'Medieval Serbia (Lazar, Milica, Obilić)',
+        'Класичне (крупни знаци)': 'Classic (large pips)',
         'Полеђина карата (сто и 3D дељење)': 'Card Back (table & 3D deal)',
         'Краљевско плава': 'Royal Navy',
         'Бордо (златни оквир)': 'Crimson (gold trim)',
@@ -6029,6 +6202,9 @@
       };
 
       const ENG_RULES_PARAS = [
+        ['Цар Лазар', 'Tsar Lazar'],
+        ['Царица Милица', 'Empress Milica'],
+        ['Милош Обилић', 'Miloš Obilić'],
         ['Отвори ову исту страницу у', 'Open this same page in'],
         ['прегледачу. Edge већ има уграђене природне гласове за сва 3 језика:', 'browser. Edge already includes natural voices for all 3 languages:'],
         ['(Srećko/Gabrijela) и', '(Srećko/Gabrijela) and'],

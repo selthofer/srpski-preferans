@@ -2078,5 +2078,108 @@ test('3D mešanje/deljenje i ujednačene poleđine karata: displayConfig izolaci
   }
 });
 
+test('Srednjovekovne dvorske karte (Lazar, Milica, Obilić): WebP fajlovi, createCardEl, displayConfig izolacija i sw.js', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+
+  for (const fname of ['k.webp', 'q.webp', 'j.webp']) {
+    const fp = path.join(__dirname, '..', 'assets', 'cards', fname);
+    assert.ok(fs.existsSync(fp), `Nedostaje optimizovana ilustracija assets/cards/${fname}`);
+    const sz = fs.statSync(fp).size;
+    assert.ok(sz > 5000 && sz < 80000, `assets/cards/${fname} treba da bude lagani WebP (dobijeno ${sz} B)`);
+    assert.ok(swSrc.includes(`./assets/cards/${fname}`), `sw.js mora keširati ./assets/cards/${fname}`);
+  }
+
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => {
+    const classes = new Set();
+    return {
+      className: '',
+      classList: {
+        add(...cs) { cs.forEach(c => classes.add(c)); },
+        remove(...cs) { cs.forEach(c => classes.delete(c)); },
+        toggle(c, f) { if (f === undefined) { if (classes.has(c)) { classes.delete(c); return false; } classes.add(c); return true; } if (f) classes.add(c); else classes.delete(c); return Boolean(f); },
+        contains: (c) => classes.has(c)
+      },
+      style: { setProperty() {}, backgroundImage: '' },
+      dataset: {}, children: [], options: [],
+      addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+      querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+      appendChild(c) { return c; }, textContent: '', innerHTML: '', title: '', value: '', checked: false
+    };
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', dataset: {}, style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 412,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t27 = {
+      getDisplay: () => ({ ...displayConfig }),
+      getSolo: () => ({ ...soloAssistConfig }),
+      setFaceStyle: (s) => { displayConfig.cardFaceStyle = s; },
+      makeCard: (c) => createCardEl(c),
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t27;
+
+  // 1) Podrazumevano medieval u displayConfig, potpuno izolovano od soloAssistConfig
+  assert.equal(api.getDisplay().cardFaceStyle, 'medieval');
+  assert.equal('cardFaceStyle' in api.getSolo(), false, 'cardFaceStyle NE sme biti u soloAssistConfig');
+
+  // 2) Medieval mod renderuje portrete za K/Q/J, zlatni okvir za A i čiste pip-ove za 7..10
+  const kEl = api.makeCard(card('HERC', 'K'));
+  const qEl = api.makeCard(card('PIK', 'Q'));
+  const jEl = api.makeCard(card('KARO', 'J'));
+  const aEl = api.makeCard(card('TREF', 'A'));
+  const tenEl = api.makeCard(card('HERC', '10'));
+  assert.ok(kEl.classList.contains('medieval-court') && kEl.innerHTML.includes('./assets/cards/k.webp'), 'K mora prikazati k.webp portret');
+  assert.ok(kEl.title.includes('Цар Лазар'), kEl.title);
+  assert.ok(qEl.innerHTML.includes('./assets/cards/q.webp') && qEl.title.includes('Царица Милица'), qEl.title);
+  assert.ok(jEl.innerHTML.includes('./assets/cards/j.webp') && jEl.title.includes('Милош Обилић'), jEl.title);
+  assert.ok(aEl.innerHTML.includes('ace-ornate-frame'), 'A u medieval modu treba da ima diskretan zlatni okvir');
+  assert.ok(!tenEl.innerHTML.includes('court-art-img') && !tenEl.innerHTML.includes('ace-ornate-frame'), '10 ostaje čista');
+
+  // 3) Classic mod vraća klasičan krupan znak bez slika
+  api.setFaceStyle('classic');
+  const kClassic = api.makeCard(card('HERC', 'K'));
+  assert.equal(kClassic.classList.contains('medieval-court'), false);
+  assert.equal(kClassic.innerHTML.includes('court-art-img'), false);
+
+  // 4) ENG prevodi bez zaostale ćirilice
+  for (const s of [
+    'Изглед карата (лице)',
+    'Српски средњи век (Лазар, Милица, Обилић)',
+    'Класичне (крупни знаци)',
+    'K Херц ♥ — Цар Лазар',
+    'Q Пик ♠ — Царица Милица',
+    'J Каро ♦ — Милош Обилић'
+  ]) {
+    const eng = api.toEng(s);
+    assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(eng), `Ostala ćirilica u ENG prevodu za "${s}": ${eng}`);
+  }
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);
