@@ -10,6 +10,13 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -88,8 +95,8 @@
       width: var(--card-w);
       height: var(--card-h);
       border-radius: var(--card-radius);
-      background: linear-gradient(160deg, #ffffff 0%, #f5f5f4 100%);
-      border: 1px solid #d6d3d1;
+      background: linear-gradient(160deg, #fffdf9 0%, #f5f1e6 100%);
+      border: 1px solid #d6cfc0;
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
       display: flex;
       flex-direction: column;
@@ -99,6 +106,13 @@
       overflow: hidden;
       transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
       flex-shrink: 0;
+    }
+    .deal-wave-card {
+      animation: dealWaveIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes dealWaveIn {
+      from { opacity: 0; transform: translateY(-12px) scale(0.94); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .card-rank-txt { font-size: var(--card-rank); line-height: 1; font-weight: 800; }
     .card-corner-suit { font-size: var(--card-suit-sm); line-height: 1; font-weight: 700; opacity: 0.9; }
@@ -136,15 +150,33 @@
       width: var(--card-back-w);
       height: var(--card-back-h);
       border-radius: 6px;
-      background: repeating-linear-gradient(45deg, #1e3a8a, #1e3a8a 4px, #1d4ed8 4px, #1d4ed8 8px);
-      border: 2px solid #e2e8f0;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      background-color: #f6f3ea;
+      background-image: var(--card-back-img, repeating-linear-gradient(45deg, #173866, #173866 4px, #0d2140 4px, #0d2140 8px));
+      background-size: 100% 100%;
+      background-position: center;
+      background-repeat: no-repeat;
+      border: 1.5px solid #e6dfd0;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.42);
       flex-shrink: 0;
+    }
+    html[data-card-back="crimson"] .card-back {
+      background-image: var(--card-back-img, repeating-linear-gradient(45deg, #6b1424, #6b1424 4px, #3d0914 4px, #3d0914 8px));
     }
     .talon-card-back {
       width: var(--talon-back-w);
       height: var(--talon-back-h);
       border-radius: 8px;
+    }
+    .card-back-preview {
+      width: 30px;
+      height: 44px;
+      border-radius: 5px;
+      border: 1.5px solid #e6dfd0;
+      background-color: #f6f3ea;
+      background-size: 100% 100%;
+      background-position: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
     }
     /* Responsive 3-Mode Workspace Grid: Phone (<900px) -> Tablet/Laptop (900-1399px) -> Wide Desktop (1400px+) */
     .workspace-grid {
@@ -714,6 +746,26 @@
 
         <div class="pt-2 border-t border-slate-800 space-y-3">
           <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Приказ стола (примењује се одмах)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="cfg-card-back" class="block text-xs text-slate-400 mb-1">Полеђина карата (сто и 3D дељење)</label>
+              <div class="flex items-center gap-2.5">
+                <div id="cfg-card-back-preview" class="card-back-preview" aria-hidden="true"></div>
+                <select id="cfg-card-back" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+                  <option value="navy" selected>Краљевско плава</option>
+                  <option value="crimson">Бордо (златни оквир)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label for="cfg-deal-anim" class="block text-xs text-slate-400 mb-1">3D анимација мешања и дељења</label>
+              <select id="cfg-deal-anim" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+                <option value="full" selected>Пуна (1.0×)</option>
+                <option value="fast">Брза (1.65×)</option>
+                <option value="off">Искључена (тренутно)</option>
+              </select>
+            </div>
+          </div>
           <div>
             <label for="cfg-talon-delay" class="block text-xs text-slate-400 mb-1">Задржавање откривеног талона (кад бот купује)</label>
             <select id="cfg-talon-delay" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
@@ -1012,7 +1064,9 @@
         summaryHistoryEnabled: true,
         showScoreboard: typeof window !== 'undefined' ? window.innerWidth >= 900 : true,
         voiceEnabled: false,
-        voicePlayers: ['sr-RS', 'hr-HR', 'bs-BA'] // 0: Ти (Српски), 1: Милан (Хрватски), 2: Јован (Босански)
+        voicePlayers: ['sr-RS', 'hr-HR', 'bs-BA'], // 0: Ти (Српски), 1: Милан (Хрватски), 2: Јован (Босански)
+        cardBackTheme: 'navy', // 'navy' | 'crimson'
+        dealAnimation: 'full'  // 'full' | 'fast' | 'off'
       };
       // Искључиво за соло/вежбу (мултиплејер собе аутоматски искључују ова подешавања)
       const soloAssistConfig = {
@@ -1557,6 +1611,12 @@
             if (Array.isArray(d.voicePlayers) && d.voicePlayers.length === 3 && d.voicePlayers.every(x => typeof x === 'string')) {
               displayConfig.voicePlayers = [...d.voicePlayers];
             }
+            if (d.cardBackTheme === 'navy' || d.cardBackTheme === 'crimson') {
+              displayConfig.cardBackTheme = d.cardBackTheme;
+            }
+            if (['full', 'fast', 'off'].includes(String(d.dealAnimation))) {
+              displayConfig.dealAnimation = String(d.dealAnimation);
+            }
           }
           const sRaw = localStorage.getItem(STORAGE_KEYS.solo);
           if (sRaw) {
@@ -1575,6 +1635,185 @@
         if (sndBtn) sndBtn.textContent = soundEnabled ? '🔊' : '🔇';
       }
       loadPreferences();
+
+      // =========================================================================
+      // 2b. UNIFIED CARD BACKS (2D + 3D) & 3D SHUFFLE/DEAL ORCHESTRATOR
+      // =========================================================================
+      const DEALER_SEAT_NAMES = ['south', 'east', 'west'];
+      let shuffleMod = null;
+      let shuffleModPromise = null;
+      const dealAnimState = { active: false, southRevealed: 10, token: 0, abortCtrl: null };
+
+      function buildFallbackCardBackSvgUrl(theme) {
+        const isCrimson = theme === 'crimson';
+        const top = isCrimson ? '%236b1424' : '%23173866';
+        const bot = isCrimson ? '%233d0914' : '%230d2140';
+        const med = isCrimson ? '%234d0d1a' : '%23112a4d';
+        const gold = isCrimson ? '%23e0b85c' : '%23d8b45a';
+        const hatch = isCrimson ? 'rgba(245,208,138,0.26)' : 'rgba(186,216,255,0.24)';
+        const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 192'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${top}'/><stop offset='1' stop-color='${bot}'/></linearGradient><pattern id='p' width='10' height='10' patternUnits='userSpaceOnUse'><path d='M0 10L10 0M0 0L10 10' stroke='${hatch}' stroke-width='0.9'/></pattern></defs><rect width='128' height='192' fill='%23f6f3ea'/><rect x='7' y='7' width='114' height='178' rx='7' fill='url(%23g)'/><rect x='7' y='7' width='114' height='178' rx='7' fill='url(%23p)'/><rect x='11' y='11' width='106' height='170' rx='5' fill='none' stroke='${gold}' stroke-width='1.5'/><rect x='15' y='15' width='98' height='162' rx='3' fill='none' stroke='${gold}' stroke-opacity='0.55' stroke-width='0.8'/><ellipse cx='64' cy='96' rx='22' ry='32' fill='${med}' stroke='${gold}' stroke-width='1.4'/><path d='M64 74L76 96L64 118L52 96Z' fill='none' stroke='${gold}' stroke-width='1.1'/><circle cx='64' cy='96' r='3' fill='${gold}'/></svg>`;
+        return `url("data:image/svg+xml,${svg}")`;
+      }
+
+      function getCardBackCssValue(theme) {
+        const t = theme === 'crimson' ? 'crimson' : 'navy';
+        if (shuffleMod && typeof shuffleMod.getCardBackDataUrl === 'function') {
+          try {
+            return `url("${shuffleMod.getCardBackDataUrl(t)}")`;
+          } catch (e) {}
+        }
+        return buildFallbackCardBackSvgUrl(t);
+      }
+
+      function updateCardBackPreview(theme) {
+        const prev = document.getElementById('cfg-card-back-preview');
+        if (prev && prev.style) {
+          prev.style.backgroundImage = getCardBackCssValue(theme);
+        }
+      }
+
+      function applyCardBackTheme(theme) {
+        const t = theme === 'crimson' ? 'crimson' : 'navy';
+        if (document.documentElement) {
+          if (document.documentElement.dataset) document.documentElement.dataset.cardBack = t;
+          if (document.documentElement.style && typeof document.documentElement.style.setProperty === 'function') {
+            document.documentElement.style.setProperty('--card-back-img', getCardBackCssValue(t));
+          }
+        }
+        updateCardBackPreview(t);
+      }
+
+      function loadShuffleModule() {
+        if (shuffleMod) return Promise.resolve(shuffleMod);
+        if (typeof window === 'undefined' || !window.requestAnimationFrame || typeof window.location === 'undefined' || window.location.protocol === 'file:') {
+          return Promise.resolve(null);
+        }
+        if (!shuffleModPromise) {
+          shuffleModPromise = import('./preferans-shuffle.js')
+            .then((mod) => {
+              shuffleMod = mod;
+              applyCardBackTheme(displayConfig.cardBackTheme);
+              return mod;
+            })
+            .catch(() => null);
+        }
+        return shuffleModPromise;
+      }
+
+      function cancelDealAnimation() {
+        dealAnimState.token += 1;
+        if (dealAnimState.abortCtrl) {
+          try { dealAnimState.abortCtrl.abort(); } catch (e) {}
+          dealAnimState.abortCtrl = null;
+        }
+        dealAnimState.active = false;
+        dealAnimState.southRevealed = 10;
+      }
+
+      function startHandDealAnimation() {
+        cancelDealAnimation();
+        const mode = displayConfig.dealAnimation || 'full';
+        const reducedMotion = Boolean(
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+        const canAnimate = (
+          mode !== 'off' &&
+          !reducedMotion &&
+          typeof window !== 'undefined' &&
+          typeof window.requestAnimationFrame === 'function' &&
+          typeof window.location !== 'undefined' &&
+          window.location.protocol !== 'file:'
+        );
+
+        if (!canAnimate) {
+          renderAll();
+          scheduleBotIfNeeded();
+          return;
+        }
+
+        const feltEl = document.querySelector('.felt-table');
+        if (!feltEl) {
+          renderAll();
+          scheduleBotIfNeeded();
+          return;
+        }
+
+        const myToken = ++dealAnimState.token;
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        dealAnimState.active = true;
+        dealAnimState.southRevealed = 0;
+        dealAnimState.abortCtrl = ctrl;
+        renderAll();
+
+        const modWithTimeout = Promise.race([
+          loadShuffleModule(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 1200))
+        ]);
+
+        modWithTimeout.then((mod) => {
+          if (dealAnimState.token !== myToken) return;
+          if (!mod || typeof mod.playPreferansShuffle !== 'function') {
+            dealAnimState.active = false;
+            dealAnimState.southRevealed = 10;
+            dealAnimState.abortCtrl = null;
+            renderAll();
+            scheduleBotIfNeeded();
+            return;
+          }
+
+          const dealerSeat = DEALER_SEAT_NAMES[hand.dealer] || 'south';
+          const speed = mode === 'fast' ? 1.65 : 1.0;
+
+          mod.playPreferansShuffle(feltEl, {
+            dealerSeat,
+            speed,
+            cardBackTheme: displayConfig.cardBackTheme || 'navy',
+            soundEnabled,
+            audioContext: soundEnabled ? ensureAudio() : null,
+            reuseRenderer: true,
+            skipOnInteract: true,
+            signal: ctrl ? ctrl.signal : undefined,
+            seatElements: {
+              south: '#seat-0',
+              east: '#seat-1',
+              west: '#seat-2',
+              talon: '#center-board'
+            },
+            onSouthWave: (wave) => {
+              if (dealAnimState.token !== myToken) return;
+              dealAnimState.southRevealed = wave === 1 ? 5 : 10;
+              renderHumanHand();
+              applyLanguageToDOM();
+            }
+          }).then(() => {
+            if (dealAnimState.token !== myToken) return;
+            dealAnimState.active = false;
+            dealAnimState.southRevealed = 10;
+            dealAnimState.abortCtrl = null;
+            renderAll();
+            scheduleBotIfNeeded();
+          }).catch(() => {
+            if (dealAnimState.token !== myToken) return;
+            dealAnimState.active = false;
+            dealAnimState.southRevealed = 10;
+            dealAnimState.abortCtrl = null;
+            renderAll();
+            scheduleBotIfNeeded();
+          });
+        });
+      }
+
+      applyCardBackTheme(displayConfig.cardBackTheme);
+      loadShuffleModule();
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('beforeunload', () => {
+          if (shuffleMod && typeof shuffleMod.disposePreferansShuffle === 'function') {
+            shuffleMod.disposePreferansShuffle();
+          }
+        });
+      }
 
       const IS_MULTIPLAYER = false; // U Fazi 2 multiplejer sobe automatski postavljaju true i gase Undo/soloAssistConfig
       const MAX_UNDO_STEPS = 25;
@@ -1682,6 +1921,7 @@
       }
 
       function initMatch() {
+        cancelDealAnimation();
         clearBotTimer();
         cancelVoiceQueue();
         clearUndoStack();
@@ -1711,6 +1951,7 @@
       }
 
       function startNewHand() {
+        cancelDealAnimation();
         clearBotTimer();
         cancelVoiceQueue();
         clearUndoStack();
@@ -1786,8 +2027,7 @@
         };
         coachCache = { key: '', value: null };
         document.getElementById('inline-summary-card').classList.add('hidden');
-        renderAll();
-        scheduleBotIfNeeded();
+        startHandDealAnimation();
       }
 
       // =========================================================================
@@ -4082,7 +4322,7 @@
       }
 
       function getBeginnerAdvice() {
-        if (!soloAssistConfig.beginnerMode || !hand || hand.phase === 'DONE') return null;
+        if (!soloAssistConfig.beginnerMode || !hand || hand.phase === 'DONE' || dealAnimState.active) return null;
         const key = `${match.handNumber}_${hand.phase}_${hand.turn}_${hand.currentBid}_${hand.highestBidder}_${hand.prijavaLevel}_${hand.prijavaBestSuit || ''}_${hand.trickNumber}_${hand.currentTrick.length}_${hand.hands[0].length}_${hand.partnerExplainNote || ''}`;
         if (coachCache.key === key && coachCache.value) return coachCache.value;
 
@@ -4548,6 +4788,7 @@
         [1, 2].forEach(p => {
           const c = document.getElementById(`bot-cards-${p}`);
           c.innerHTML = '';
+          if (dealAnimState.active) return;
           for (let i = 0; i < hand.hands[p].length; i++) {
             const b = document.createElement('div');
             b.className = 'card-back';
@@ -4758,6 +4999,10 @@
         board.classList.remove('hidden');
 
         if (hand.phase === 'BIDDING' || hand.phase === 'IGRA_SUIT' || (hand.phase === 'DECLARE' && hand.isHandGame)) {
+          if (dealAnimState.active) {
+            board.innerHTML = `<div class="flex flex-col items-center justify-center min-h-[115px] opacity-0 pointer-events-none" aria-hidden="true"><div class="card-back talon-card-back"></div></div>`;
+            return;
+          }
           board.innerHTML = `<div class="flex flex-col items-center gap-2"><div class="text-[11px] uppercase tracking-wider text-emerald-200/75 font-semibold">Талон (2 карте)</div><div class="flex gap-3"><div class="card-back talon-card-back"></div><div class="card-back talon-card-back"></div></div></div>`;
           return;
         }
@@ -4812,6 +5057,13 @@
         const prompt = document.getElementById('action-prompt');
         const btns = document.getElementById('action-buttons');
         btns.innerHTML = '';
+
+        if (dealAnimState.active) {
+          prijavaMenuOpen = false;
+          panel.classList.remove('hidden');
+          prompt.textContent = 'Мешање и дељење карата... (кликни или Space за прескакање)';
+          return;
+        }
 
         const isBotTalonWait = hand.phase === 'TALON_REVEAL' && hand.declarer !== 0;
         if ((!isBotTalonWait && hand.turn !== 0) || hand.phase === 'PLAYING' || hand.phase === 'DONE') {
@@ -5042,7 +5294,11 @@
           ruleBar.classList.add('hidden');
         }
 
-        hand.hands[0].forEach(card => {
+        const visibleCards = dealAnimState.active
+          ? hand.hands[0].slice(0, dealAnimState.southRevealed)
+          : hand.hands[0];
+
+        visibleCards.forEach((card, idx) => {
           let clickable = false, disabled = false, selected = false, onClick = null;
           if (isDiscard) {
             clickable = true;
@@ -5071,7 +5327,12 @@
             }
           }
           const coachRec = Boolean(coachRecIds.has(card.id) && !disabled && !selected);
-          container.appendChild(createCardEl(card, { clickable, disabled, selected, coachRec, onClick }));
+          const cardEl = createCardEl(card, { clickable, disabled, selected, coachRec, onClick });
+          if (dealAnimState.active) {
+            cardEl.classList.add('deal-wave-card');
+            cardEl.style.animationDelay = `${(idx % 5) * 28}ms`;
+          }
+          container.appendChild(cardEl);
         });
       }
 
@@ -5298,6 +5559,11 @@
       document.getElementById('btn-settings').addEventListener('click', () => {
         document.getElementById('cfg-bula').value = String(roomConfig.startingBula);
         document.getElementById('cfg-refe').value = String(roomConfig.refePerPlayer);
+        const cardBackSel = document.getElementById('cfg-card-back');
+        if (cardBackSel) cardBackSel.value = String(displayConfig.cardBackTheme || 'navy');
+        updateCardBackPreview(displayConfig.cardBackTheme || 'navy');
+        const dealAnimSel = document.getElementById('cfg-deal-anim');
+        if (dealAnimSel) dealAnimSel.value = String(displayConfig.dealAnimation || 'full');
         document.getElementById('cfg-talon-delay').value = String(displayConfig.talonDelayMode);
         document.getElementById('cfg-bid-history').checked = displayConfig.showBidHistory;
         document.getElementById('cfg-summary-history').checked = displayConfig.summaryHistoryEnabled;
@@ -5316,6 +5582,10 @@
         if (diffSel) diffSel.value = String(soloAssistConfig.botDifficulty || 'standard');
         showModal('modal-settings');
       });
+      const cfgCardBackEl = document.getElementById('cfg-card-back');
+      if (cfgCardBackEl) {
+        cfgCardBackEl.addEventListener('change', () => updateCardBackPreview(cfgCardBackEl.value));
+      }
       for (let p = 0; p < 3; p++) {
         const testBtn = document.getElementById(`btn-test-voice-${p}`);
         if (testBtn) {
@@ -5355,6 +5625,21 @@
         const changed = nb !== roomConfig.startingBula || nr !== roomConfig.refePerPlayer;
         roomConfig.startingBula = nb;
         roomConfig.refePerPlayer = nr;
+        const cardBackSel = document.getElementById('cfg-card-back');
+        if (cardBackSel && (cardBackSel.value === 'navy' || cardBackSel.value === 'crimson')) {
+          displayConfig.cardBackTheme = cardBackSel.value;
+        }
+        const dealAnimSel = document.getElementById('cfg-deal-anim');
+        if (dealAnimSel && ['full', 'fast', 'off'].includes(dealAnimSel.value)) {
+          displayConfig.dealAnimation = dealAnimSel.value;
+          if (displayConfig.dealAnimation === 'off') {
+            cancelDealAnimation();
+            if (shuffleMod && typeof shuffleMod.disposePreferansShuffle === 'function') {
+              shuffleMod.disposePreferansShuffle();
+            }
+          }
+        }
+        applyCardBackTheme(displayConfig.cardBackTheme);
         displayConfig.talonDelayMode = document.getElementById('cfg-talon-delay').value;
         displayConfig.showBidHistory = document.getElementById('cfg-bid-history').checked;
         displayConfig.summaryHistoryEnabled = document.getElementById('cfg-summary-history').checked;
@@ -5602,6 +5887,14 @@
         '2 рефеа (уобичајено уз 100 була)': '2 refes (standard with 100 bula)',
         '3 рефеа': '3 refes',
         'Приказ стола (примењује се одмах)': 'Table Display (applies immediately)',
+        'Полеђина карата (сто и 3D дељење)': 'Card Back (table & 3D deal)',
+        'Краљевско плава': 'Royal Navy',
+        'Бордо (златни оквир)': 'Crimson (gold trim)',
+        '3D анимација мешања и дељења': '3D Shuffle & Deal Animation',
+        'Пуна (1.0×)': 'Full (1.0×)',
+        'Брза (1.65×)': 'Fast (1.65×)',
+        'Искључена (тренутно)': 'Off (instant deal)',
+        'Мешање и дељење карата... (кликни или Space за прескакање)': 'Shuffling & dealing cards... (click or Space to skip)',
         'Задржавање откривеног талона (кад бот купује)': 'Revealed Talon Hold (when bot buys)',
         'Ручна потврда (дугме „Настави“)': 'Manual confirm ("Continue" button)',
         '2 секунде': '2 seconds',

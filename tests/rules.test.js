@@ -1971,5 +1971,112 @@ test('Igra u dvoje (Sam): Savetnik i bot NE šalju signale nepostojećem partner
   assert.ok(advOffer3p.text.includes('Одбијам'), `U troje ponuda od 2 štiha treba da se odbije: ${advOffer3p.text}`);
 });
 
+test('3D mešanje/deljenje i ujednačene poleđine karata: displayConfig izolacija, CSS sinhronizacija, sw.js i ENG prevod', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const shuffleSrc = fs.readFileSync(path.join(__dirname, '..', 'preferans-shuffle.js'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('"three": "https://cdn.jsdelivr.net/npm/three@'), 'index.html mora imati importmap za Three.js');
+  assert.ok(shuffleSrc.includes('export function getCardBackDataUrl('), 'preferans-shuffle.js mora izvoziti getCardBackDataUrl');
+  assert.ok(shuffleSrc.includes("const CCW_SEATS = ['south', 'east', 'west']"), 'preferans-shuffle.js mora deliti suprotno kazaljci na satu');
+  assert.ok(swSrc.includes("'./preferans-shuffle.js'"), 'sw.js mora keširati ./preferans-shuffle.js za offline PWA rad');
+
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const cssVars = {};
+  const docDataset = {};
+  const store = {
+    srpski_preferans_display_cfg: JSON.stringify({ cardBackTheme: 'crimson', dealAnimation: 'fast' })
+  };
+  const makeEl = () => ({
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty(k, v) { cssVars[k] = v; }, backgroundImage: '' },
+    dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { return c; }, textContent: '', innerHTML: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: {
+        lang: 'sr',
+        dataset: docDataset,
+        style: { setProperty(k, v) { cssVars[k] = v; } }
+      },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 1024,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t26 = {
+      getDisplay: () => ({ ...displayConfig }),
+      getSolo: () => ({ ...soloAssistConfig }),
+      applyTheme: (t) => applyCardBackTheme(t),
+      initMatch: () => initMatch(),
+      getHand: () => hand,
+      getDealAnim: () => ({ ...dealAnimState }),
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t26;
+
+  // 1) displayConfig učitao crimson + fast; soloAssistConfig ostaje potpuno izolovan
+  const disp = api.getDisplay();
+  const solo = api.getSolo();
+  assert.equal(disp.cardBackTheme, 'crimson');
+  assert.equal(disp.dealAnimation, 'fast');
+  assert.equal('cardBackTheme' in solo, false, 'cardBackTheme NE sme biti u soloAssistConfig');
+  assert.equal('dealAnimation' in solo, false, 'dealAnimation NE sme biti u soloAssistConfig');
+
+  // 2) applyCardBackTheme sinhronizuje data-card-back i --card-back-img za oba stila
+  assert.equal(docDataset.cardBack, 'crimson');
+  assert.ok(String(cssVars['--card-back-img'] || '').includes('%236b1424'), 'Crimson poleđina mora biti postavljena u --card-back-img');
+  api.applyTheme('navy');
+  assert.equal(docDataset.cardBack, 'navy');
+  assert.ok(String(cssVars['--card-back-img'] || '').includes('%23173866'), 'Navy poleđina mora biti postavljena u --card-back-img');
+
+  // 3) initMatch / startNewHand bez WebGL-a u VM-u radi glatko i odmah ulazi u BIDDING
+  api.initMatch();
+  assert.equal(api.getHand().phase, 'BIDDING');
+  assert.equal(api.getDealAnim().active, false);
+
+  // 4) Svi novi UI tekstovi imaju čist ENG prevod bez zaostale ćirilice
+  const labels = [
+    'Полеђина карата (сто и 3D дељење)',
+    'Краљевско плава',
+    'Бордо (златни оквир)',
+    '3D анимација мешања и дељења',
+    'Пуна (1.0×)',
+    'Брза (1.65×)',
+    'Искључена (тренутно)',
+    'Мешање и дељење карата... (кликни или Space за прескакање)'
+  ];
+  for (const lbl of labels) {
+    const eng = api.toEng(lbl);
+    assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(eng), `Ostala ćirilica u ENG prevodu za "${lbl}": ${eng}`);
+  }
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

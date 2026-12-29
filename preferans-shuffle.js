@@ -28,9 +28,11 @@ const CARD_T = 0.016;
 const CCW_SEATS = ['south', 'east', 'west']; // 0=Ti(Jug) -> 1=Milan(Desno) -> 2=Jovan(Levo)
 
 // ---------------------------------------------------------------------------
-// 1. Procedural Card-Back Texture (CanvasTexture, zero external assets)
+// 1. Procedural Card-Back Texture & Shared 2D Data URL (zero external assets)
 // ---------------------------------------------------------------------------
-function createCardBackTexture(theme = 'navy') {
+const cardBackDataUrlCache = {};
+
+function createCardBackCanvas(theme = 'navy') {
   const w = 512;
   const h = 768;
   const canvas = document.createElement('canvas');
@@ -186,8 +188,19 @@ function createCardBackTexture(theme = 'navy') {
   ctx.fill();
 
   ctx.restore();
+  return canvas;
+}
 
-  const texture = new THREE.CanvasTexture(canvas);
+export function getCardBackDataUrl(theme = 'navy') {
+  const key = theme === 'crimson' ? 'crimson' : 'navy';
+  if (!cardBackDataUrlCache[key]) {
+    cardBackDataUrlCache[key] = createCardBackCanvas(key).toDataURL('image/png');
+  }
+  return cardBackDataUrlCache[key];
+}
+
+function createCardBackTexture(theme = 'navy') {
+  const texture = new THREE.CanvasTexture(createCardBackCanvas(theme));
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
@@ -1115,10 +1128,13 @@ export async function playPreferansShuffle(targetElement, options = {}) {
     let frameDeltaSum = 0;
     let lastDrawCalls = 1;
 
+    let skipBindTimer = 0;
+
     const cleanupAndResolve = () => {
       if (finished) return;
       finished = true;
       if (rafId) cancelAnimationFrame(rafId);
+      if (skipBindTimer) clearTimeout(skipBindTimer);
       window.removeEventListener('resize', resize);
       if (skipOnInteract) {
         targetElement.removeEventListener('pointerdown', onSkipEvent);
@@ -1172,6 +1188,7 @@ export async function playPreferansShuffle(targetElement, options = {}) {
 
     const onKeySkip = (ev) => {
       if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'Escape') {
+        ev.preventDefault();
         skipped = true;
         cleanupAndResolve();
       }
@@ -1180,8 +1197,12 @@ export async function playPreferansShuffle(targetElement, options = {}) {
     activeRunAbort = onSkipEvent;
     window.addEventListener('resize', resize);
     if (skipOnInteract) {
-      targetElement.addEventListener('pointerdown', onSkipEvent);
-      window.addEventListener('keydown', onKeySkip);
+      skipBindTimer = setTimeout(() => {
+        if (!finished) {
+          targetElement.addEventListener('pointerdown', onSkipEvent);
+          window.addEventListener('keydown', onKeySkip);
+        }
+      }, 140);
     }
     if (options.signal) {
       if (options.signal.aborted) {

@@ -6,11 +6,12 @@
  *   - Spoljni CDN resursi (Tailwind CDN, Google Fonts):
  *     stale-while-revalidate radi očuvanja stila u offline modu posle prvog učitavanja.
  */
-const CACHE_NAME = 'srpski-preferans-v1';
+const CACHE_NAME = 'srpski-preferans-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './shared/rules.js',
+  './preferans-shuffle.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
