@@ -4561,7 +4561,7 @@
                 actionLabel: 'САВЕТ: САНС (ИЗ РУКЕ)',
                 actionTone: 'violet',
                 recommendedActionId: 'PRIJAVA_SANS',
-                text: 'Пријављена игра: имаш јаку руку за Санс из руке — можеш да пријавиш „Санс“.',
+                text: 'Имаш јаку руку за Санс из руке — можеш да надгласаш пријаву.',
                 partnerNote: '',
                 recommendedCardId: null
               };
@@ -4570,7 +4570,7 @@
                 actionLabel: 'САВЕТ: БЕТЛ (ИЗ РУКЕ)',
                 actionTone: 'violet',
                 recommendedActionId: 'PRIJAVA_BETL',
-                text: 'Пријављена игра: имаш чисту руку за Бетл из руке — можеш да пријавиш „Бетл“.',
+                text: 'Имаш чисту руку за Бетл из руке — можеш да надгласаш пријаву.',
                 partnerNote: '',
                 recommendedCardId: null
               };
@@ -4583,7 +4583,7 @@
                   actionLabel: `САВЕТ: ИГРА (${GAME_TYPES[bestHandSuit.s].name.toUpperCase()})`,
                   actionTone: 'violet',
                   recommendedActionId: 'IGRA',
-                  text: `Пријављена игра: имаш добру руку без талона (${GAME_TYPES[bestHandSuit.s].name}, ~${bestHandSuit.sim.avgTricks} шт.) — можеш да кажеш „Игра“.`,
+                  text: `Имаш добру руку без талона (${GAME_TYPES[bestHandSuit.s].name}, ~${bestHandSuit.sim.avgTricks} шт.).`,
                   partnerNote: '',
                   recommendedCardId: null
                 };
@@ -4592,7 +4592,7 @@
                   actionLabel: 'САВЕТ: ДАЉЕ',
                   actionTone: 'neutral',
                   recommendedActionId: 'PASS',
-                  text: 'Пријављена је игра без талона — препорука је „Даље“ осим ако већ имаш сигурних 6+ штихова у руци.',
+                  text: 'Пријављена је игра без талона — без сигурних 6+ штихова у руци не улази.',
                   partnerNote: '',
                   recommendedCardId: null
                 };
@@ -4602,7 +4602,7 @@
                 actionLabel: 'САВЕТ: ДАЉЕ',
                 actionTone: 'neutral',
                 recommendedActionId: 'PASS',
-                text: 'Пријављена је јака игра без талона — препорука: „Даље“.',
+                text: 'Пријављена је јака игра без талона — без јаче руке прескочи.',
                 partnerNote: '',
                 recommendedCardId: null
               };
@@ -4661,7 +4661,7 @@
                   actionLabel: `САВЕТ: МОЈЕ (${hand.currentBid})`,
                   actionTone: 'emerald',
                   recommendedActionId: 'HOLD',
-                  text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): имаш предност — кликни „Моје (${hand.currentBid})“.`,
+                  text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%) — имаш предност на ${hand.currentBid}.`,
                   partnerNote: '',
                   recommendedCardId: null
                 };
@@ -4671,7 +4671,7 @@
                   actionLabel: `САВЕТ: ${nv}`,
                   actionTone: 'amber',
                   recommendedActionId: `BID_${nv}`,
-                  text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): лицитирај ${nv}. Правило: никад не прелази вредност боје коју стварно имаш.`,
+                  text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%). Правило: никад не прелази вредност боје коју стварно имаш.`,
                   partnerNote: '',
                   recommendedCardId: null
                 };
@@ -4689,7 +4689,7 @@
                   actionLabel: 'САВЕТ: ДАЉЕ',
                   actionTone: 'neutral',
                   recommendedActionId: 'PASS',
-                  text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%), али је лицитација већ прешла њену вредност (${gBest.base}) — немој прелазити своју боју.`,
+                  text: `Имаш истиниту опцију (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%), али је лицитација већ прешла њену вредност (${gBest.base}) — немој прелазити своју боју.`,
                   partnerNote: '',
                   recommendedCardId: null
                 };
@@ -4699,7 +4699,7 @@
                   actionLabel: 'САВЕТ: ДАЉЕ',
                   actionTone: 'neutral',
                   recommendedActionId: 'PASS',
-                  text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}), али је укупна рука преслаба/ризична за ${goalTxt} (симулација: ~${best.avgTricks} шт., пролаз ${best.winProb}%).`,
+                  text: `Имаш истиниту опцију (${gBest.name}), али је укупна рука преслаба/ризична за ${goalTxt} (симулација: ~${best.avgTricks} шт., пролаз ${best.winProb}%).`,
                   partnerNote: '',
                   recommendedCardId: null
                 };
@@ -4708,7 +4708,7 @@
                   actionLabel: 'САВЕТ: ДАЉЕ',
                   actionTone: 'neutral',
                   recommendedActionId: 'PASS',
-                  text: `Препорука: „Даље“. По iPREF правилу истините лицитације са 3–4 карте треба A-K, A-Q, A-J или K-Q на челу (или 4 карте уз A и K са стране / још једну добру боју од 4–5 карата), односно било којих 5 карата — немој доводити саиграча у заблуду.`,
+                  text: 'Немаш довољно јаку боју за лицитацију. У истој боји треба ти: 5+ карата, или 3–4 карте са јаким врхом (A-K, A-Q, A-J, K-Q), или 4 слабије карте уз јака појачања са стране (A и K у другим бојама или још једну дугу боју).',
                   partnerNote: '',
                   recommendedCardId: null
                 };
@@ -4726,7 +4726,7 @@
               actionLabel: `САВЕТ: ${SUIT_META[bestOpt.s].name.toUpperCase()} ${SUIT_META[bestOpt.s].symbol}`,
               actionTone: 'violet',
               recommendedActionId: `IGRA_SUIT_${bestOpt.s}`,
-              text: `Избор боје за Игру: препорука је ${SUIT_META[bestOpt.s].name} ${SUIT_META[bestOpt.s].symbol} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%).`,
+              text: `Избор боје за Игру: ${SUIT_META[bestOpt.s].name} ${SUIT_META[bestOpt.s].symbol} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%).`,
               partnerNote: '',
               recommendedCardId: null
             };
@@ -4735,7 +4735,7 @@
               actionLabel: 'САВЕТ: СЛАБИЈА',
               actionTone: 'neutral',
               recommendedActionId: 'IGRA_SUIT_WEAK',
-              text: 'Немаш јачу истиниту боју од већ пријављене — препорука: „Слабија“.',
+              text: 'Немаш јачу истиниту боју од већ пријављене.',
               partnerNote: '',
               recommendedCardId: null
             };
@@ -4783,7 +4783,7 @@
               actionLabel: `САВЕТ: ИЗБАЦИ ${discText}`,
               actionTone: 'emerald',
               recommendedActionId: 'CONFIRM_DISCARD',
-              text: `Одбацивање за ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%): избаци ${discText} (означене зелено) — ${why}.`,
+              text: `Одбацивање за ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%): карте су означене зелено — ${why}.`,
               partnerNote: '',
               recommendedCardId: null,
               recommendedCardIds: bestOpt.disc2.map(c => c.id)
@@ -4808,7 +4808,7 @@
               actionLabel: `САВЕТ: ОБЈАВИ ${gInfo.name.toUpperCase()}`,
               actionTone: 'emerald',
               recommendedActionId: `DECL_${bestOpt.gId}`,
-              text: `Објава игре: препорука је ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., процена пролаза ${bestOpt.sim.winProb}%).`,
+              text: `Објава игре: ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., процена пролаза ${bestOpt.sim.winProb}%).`,
               partnerNote: '',
               recommendedCardId: null
             };
@@ -4822,34 +4822,32 @@
           if (firstPassed) {
             const sim2 = mcSimulateAsDefender(myCards, hand.gameType, 45, 0, true);
             const useSam = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
-            let actionRec, actionLabel, actionTone, recActId;
+            let actionNote = '', actionLabel, actionTone, recActId;
             if (canKontra && hand.gameType !== 'BETL' && sim3.probBreak >= 72 && sim3.avgMyTricks >= 2.6) {
-              actionRec = '„Контра (×2)“ (јак основ за пад одигравача)';
+              actionNote = ' Јак основ за пад одигравача.';
               actionLabel = 'САВЕТ: КОНТРА (×2)';
               actionTone = 'rose';
               recActId = 'FOLLOW_KONTRA';
             } else if (hand.isUnrefedPikTalon) {
-              actionRec = '„Не пратим“ или „Може“ (без контре се уписује рефе)';
+              actionNote = ' Без контре се уписује рефе.';
               actionLabel = 'САВЕТ: МОЖЕ / НЕ ПРАТИМ';
               actionTone = 'neutral';
               recActId = 'FOLLOW_PASS';
             } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3) && sim3.probFourCombined >= 52) {
-              actionRec = '„Зовем“ (тражиш помоћ партнера за 4 штиха)';
+              actionNote = ' Тражиш помоћ партнера за 4 штиха.';
               actionLabel = 'САВЕТ: ЗОВЕМ';
               actionTone = 'amber';
               recActId = 'FOLLOW_ZOVEM';
             } else if (sim2.probTwoTricks >= 66 || sim2.avgMyTricks >= 2.35) {
-              actionRec = useSam ? '„Сам“' : '„Може“';
               actionLabel = useSam ? 'САВЕТ: САМ' : 'САВЕТ: МОЖЕ';
               actionTone = 'emerald';
               recActId = useSam ? 'FOLLOW_SAM' : 'FOLLOW_MOZE';
             } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && sim3.probFourCombined >= 52) {
-              actionRec = '„Зовем“ (тражиш помоћ партнера за 4 штиха)';
+              actionNote = ' Тражиш помоћ партнера за 4 штиха.';
               actionLabel = 'САВЕТ: ЗОВЕМ';
               actionTone = 'amber';
               recActId = 'FOLLOW_ZOVEM';
             } else {
-              actionRec = '„Не пратим“';
               actionLabel = 'САВЕТ: НЕ ПРАТИМ';
               actionTone = 'neutral';
               recActId = 'FOLLOW_PASS';
@@ -4858,18 +4856,17 @@
               actionLabel,
               actionTone,
               recommendedActionId: recActId,
-              text: `${rezon.ruleSummary} Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${actionRec}.`,
+              text: `${rezon.ruleSummary} Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%.${actionNote}`,
               partnerNote: '',
               recommendedCardId: null
             };
           } else {
             const doFollow = rezon.hasValidRezon && (sim3.probTwoTricks >= 46 || sim3.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5);
-            const rec = doFollow ? '„Пратим“' : '„Не пратим“';
             res = {
               actionLabel: doFollow ? 'САВЕТ: ПРАТИМ' : 'САВЕТ: НЕ ПРАТИМ',
               actionTone: doFollow ? 'emerald' : 'neutral',
               recommendedActionId: doFollow ? 'FOLLOW_YES' : 'FOLLOW_PASS',
-              text: `Резони: ${rezon.ruleSummary} Симулација: ~${sim3.avgMyTricks} шт. (${sim3.probTwoTricks}%). Препорука: ${rec}.`,
+              text: `Резони: ${rezon.ruleSummary} Симулација: ~${sim3.avgMyTricks} шт. (${sim3.probTwoTricks}%).`,
               partnerNote: '',
               recommendedCardId: null
             };
@@ -4883,12 +4880,11 @@
           if (!canKontra) {
             if (lone) {
               const chooseZovem = Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3);
-              const rec = chooseZovem ? '„Зовем“' : '„Сам“';
               res = {
                 actionLabel: chooseZovem ? 'САВЕТ: ЗОВЕМ' : 'САВЕТ: САМ',
                 actionTone: chooseZovem ? 'amber' : 'emerald',
                 recommendedActionId: chooseZovem ? 'KONTRA_ZOVEM' : 'KONTRA_SAM',
-                text: `На Игра-пик контра није дозвољена. Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${rec}.`,
+                text: `На Игра-пик контра није дозвољена. Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%.`,
                 partnerNote: pNote,
                 recommendedCardId: null
               };
@@ -4897,7 +4893,7 @@
                 actionLabel: 'САВЕТ: МОЖЕ',
                 actionTone: 'emerald',
                 recommendedActionId: 'KONTRA_MOZE',
-                text: `На Игра-пик контра није дозвољена. Симулација: ~${sim3.avgMyTricks} шт. (≥2 штиха: ${sim3.probTwoTricks}%). Препорука: „Може“.`,
+                text: `На Игра-пик контра није дозвољена. Симулација: ~${sim3.avgMyTricks} шт. (≥2 штиха: ${sim3.probTwoTricks}%).`,
                 partnerNote: pNote,
                 recommendedCardId: null
               };
@@ -4918,7 +4914,7 @@
                 actionLabel: 'САВЕТ: МОЖЕ',
                 actionTone: 'neutral',
                 recommendedActionId: 'KONTRA_MOZE',
-                text: `Симулација за ${need}: ${sim3.probBreak}%. Пик са талоном без рефеа игра се само на Контру — без контре кликни „Може“ (уписује се рефе).`,
+                text: `Симулација за ${need}: ${sim3.probBreak}%. Пик са талоном без рефеа игра се само на Контру — без контре уписује се рефе.`,
                 partnerNote: pNote,
                 recommendedCardId: null
               };
@@ -4927,7 +4923,7 @@
                 actionLabel: 'САВЕТ: ЗОВЕМ',
                 actionTone: 'amber',
                 recommendedActionId: 'KONTRA_ZOVEM',
-                text: `Симулација за ${need}: ${sim3.probBreak}%. Сам (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}% — препорука: „Зовем“.`,
+                text: `Симулација за ${need}: ${sim3.probBreak}%. Сам (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%.`,
                 partnerNote: pNote,
                 recommendedCardId: null
               };
@@ -4936,7 +4932,7 @@
                 actionLabel: 'САВЕТ: САМ',
                 actionTone: 'emerald',
                 recommendedActionId: 'KONTRA_SAM',
-                text: `Сам (2 играча): ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), а за Контру (5 шт. у троје): ${sim3.probBreak}%. Препорука: „Сам“ (или „Зовем“ ако ти треба подршка).`,
+                text: `Сам (2 играча): ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), а за Контру (5 шт. у троје): ${sim3.probBreak}%.`,
                 partnerNote: pNote,
                 recommendedCardId: null
               };
@@ -4945,7 +4941,7 @@
                 actionLabel: 'САВЕТ: МОЖЕ',
                 actionTone: 'emerald',
                 recommendedActionId: 'KONTRA_MOZE',
-                text: `Симулација за ${need}: ${sim3.probBreak}%. Иди сигурно („Може“).`,
+                text: `Симулација за ${need}: ${sim3.probBreak}%. Иди сигурно без контре.`,
                 partnerNote: pNote,
                 recommendedCardId: null
               };
@@ -4955,12 +4951,11 @@
           const excl = (!hand.isHandGame && Array.isArray(hand.discarded)) ? hand.discarded : null;
           const sim = mcSimulateAsDeclarer(myCards, hand.gameType, false, 44, excl);
           const doRekontra = sim.winProb >= 80;
-          const rec = doRekontra ? '„Реконтра (×4)“' : '„Играмо (×2)“';
           res = {
             actionLabel: doRekontra ? 'САВЕТ: РЕКОНТРА (×4)' : 'САВЕТ: ИГРАМО (×2)',
             actionTone: doRekontra ? 'rose' : 'neutral',
             recommendedActionId: doRekontra ? 'REKONTRA_YES' : 'REKONTRA_NO',
-            text: `Симулација пролаза под контром: ${sim.winProb}% (~${sim.avgTricks} шт.). Препорука: ${rec}.`,
+            text: `Симулација пролаза под контром: ${sim.winProb}% (~${sim.avgTricks} шт.).`,
             partnerNote: '',
             recommendedCardId: null
           };
@@ -4976,7 +4971,7 @@
             actionLabel: acceptRec ? 'САВЕТ: ПРИХВАТАМ' : 'САВЕТ: ОДБИЈАМ',
             actionTone: acceptRec ? 'emerald' : 'rose',
             recommendedActionId: acceptRec ? 'OFFER_ACCEPT' : 'OFFER_REJECT',
-            text: `Процена понуде: препорука је ${acceptRec ? '„Прихватам“' : '„Одбијам“ (играј даље)'}.`,
+            text: `Процена понуде: ${acceptRec ? 'понуда ти одговара („Прихватам“)' : 'понуда ти не одговара („Одбијам“ — играј даље)'}.`,
             partnerNote: '',
             recommendedCardId: null
           };
@@ -5124,7 +5119,7 @@
                 }
                 recCard = bestS ? bestS[0] : [...legal].sort((a, b) => a.value - b.value)[0];
                 const sm = SUIT_META[recCard.suit];
-                ruleTip = `Сигнал првог одбацивања: пошто немаш боју ни адута, баци малу карту из своје НАЈЈАЧЕ неадутске боје — препорука: ${recCard.rank}${sm.symbol} (${sm.name}), да партнеру покажеш где си јак!`;
+                ruleTip = `Сигнал првог одбацивања: пошто немаш боју ни адута, баци малу карту из своје НАЈЈАЧЕ неадутске боје (${recCard.rank}${sm.symbol} — ${sm.name}), да партнеру покажеш где си јак!`;
               } else if (partnerWinning && isLastToPlay) {
                 recCard = lowestSafe;
                 ruleTip = `Партнер већ носи штих — не троши јаку карту, баци најнижу (${recCard.rank}${SUIT_META[recCard.suit].symbol}).`;
@@ -5148,7 +5143,7 @@
               recCard = best.card;
               const declVoids = (!isDeclarer && trump && hand.voidSuits && Array.isArray(hand.voidSuits[hand.declarer])) ? hand.voidSuits[hand.declarer] : [];
               const partnerVoids = (!isDeclarer && trump && partner !== undefined && hand.voidSuits && Array.isArray(hand.voidSuits[partner])) ? hand.voidSuits[partner] : [];
-              let mcTxt = `Препорука потеза: ${recCard.rank}${SUIT_META[recCard.suit].symbol} (симулација: ~${best.expectedRemaining} шт. до краја).`;
+              let mcTxt = `Симулација: ~${best.expectedRemaining} шт. до краја.`;
               if (hand.currentTrick.length === 0 && !isDeclarer && trump && recCard.suit === trump && legal.filter(c => c.suit === trump).length === 1) {
                 mcTxt = `Сингл адут (${recCard.rank}${SUIT_META[trump].symbol}): боље је одмах предати усамљеног адута него разбијати своје заштићене боје/краљеве (симулација: ~${best.expectedRemaining} шт. до краја).`;
               } else if (hand.currentTrick.length === 0 && !isDeclarer && trump && recCard.suit !== trump) {
@@ -6608,6 +6603,7 @@
         'Подешавањима': 'Settings',
         '(или дугметом': '(or the button',
         ', а за': ', and for',
+        ', а': ', and',
         'инсталирај': 'install',
         'и рестартуј Chrome.': 'and restart Chrome.'
       };
@@ -6662,7 +6658,6 @@
         ['32 карте', '32-card deck'],
         ['(7, 8, 9, 10, J, Q, K, A; најслабија 7, најјача A). Сваки играч добија по', '(7, 8, 9, 10, J, Q, K, A; 7 lowest, A highest). Each player gets'],
         ['10 карата', '10 cards'],
-        [', а', ', and'],
         ['2 карте', '2 cards'],
         ['иду у талон. Редослед играња је супротан казаљци на сату („надесно“), а делилац се после сваке руке помера надесно.', 'go to the talon. Turn order is counter-clockwise (to the right), and the dealer rotates right after each hand.'],
         ['Почетне буле су исте за све (паран број, обично 100) и смањују се при пролазу, а повећавају при паду. Циљ је имати што мањи коначан резултат када збир була падне на', 'Starting bule are equal for all (even number, usually 100), decrease when making a contract, and increase when set. Aim for the lowest final score when the bule sum reaches'],
@@ -6787,28 +6782,43 @@
           [/Играмо \(×2\)/g, 'Play on (×2)'],
           [/Пронађено гласова за наш језик:\s*(\d+)\s*\(([^)]+)\)\.\s*Различита висина тона додатно одваја играче\./g, 'South Slavic voices found: $1 ($2). Different pitch settings help distinguish players.'],
           [/Није пронађен локални sr\/hr\/bs глас — тренутно се користи резервни глас прегледача \(([^)]+)\)\. За прави домаћи изговор отвори „❓ Упутство за гласове“ испод\./g, 'No local sr/hr/bs voice found — currently using browser fallback voice ($1). For native pronunciation open "❓ Voice setup guide" below.'],
+          [/Имаш јаку руку за Санс из руке — можеш да надгласаш пријаву\./g, 'You have a strong hand for Sans from hand — you can overcall.'],
+          [/Имаш чисту руку за Бетл из руке — можеш да надгласаш пријаву\./g, 'You have a clean hand for Betl from hand — you can overcall.'],
+          [/Имаш добру руку без талона \(([^)]+)\)\./g, 'You have a strong hand without talon ($1).'],
+          [/Пријављена је игра без талона — без сигурних 6\+ штихова у руци не улази\./g, 'A hand game without talon was declared — do not enter without a safe 6+ tricks in hand.'],
+          [/Пријављена је јака игра без талона — без јаче руке прескочи\./g, 'A strong hand game without talon was declared — pass without a stronger hand.'],
           [/Истинита лицитација/g, 'Truthful bidding'],
           [/Одбацивање за/g, 'Discard for'],
           [/Објава игре: препорука је/g, 'Declare contract: recommended is'],
+          [/Објава игре:\s*/g, 'Declare contract: '],
+          [/Избор боје за Игру:\s*/g, 'Hand Game suit choice: '],
+          [/Немаш јачу истиниту боју од већ пријављене\./g, 'You do not have a stronger truthful suit than the one already declared.'],
           [/Резони:\s*/g, 'Rezoni: '],
           [/Симулација потеза:\s*/g, 'Move simulation: '],
           [/Симулација за пад одигравача:/g, 'Simulation to set declarer:'],
-          [/Симулација за 5 штихова заједно:/g, 'Simulation for 5 defender tricks:'],
+          [/Симулација за (?:5 штихова|5 tricks) заједно:/g, 'Simulation for 5 defender tricks:'],
+          [/Симулација пролаза под контром:/g, 'Simulation to make under Kontra:'],
+          [/Симулација: ~([\d.]+) шт\. до краја\./g, 'Simulation: ~$1 tricks left.'],
           [/Симулација:\s*/g, 'Simulation: '],
           [/Препорука потеза:\s*/g, 'Recommended play: '],
           [/Сам \(2 играча\): ~([\d.]+) шт\. \(≥2 штиха: (\d+)%\)(?:, а|, and) за Контру \(5 шт\. у троје\): (\d+)%\. Препорука: „Сам“ \(или „Зовем“ ако ти треба подршка\)\./g, 'Solo (2 players): ~$1 tr. (≥2 tricks: $2%), Kontra (5 tricks with partner): $3%. Recommendation: "Solo" (or "Invite" if you need support).'],
+          [/Сам \(2 играча\): ~([\d.]+) шт\. \(≥2 штиха: (\d+)%\)(?:, а|, and) за Контру \(5 шт\. у троје\): (\d+)%\./g, 'Solo (2 players): ~$1 tr. (≥2 tricks: $2%), Kontra (5 tricks with partner): $3%.'],
           [/Препорука:\s*/g, 'Recommendation: '],
           [/имаш предност — кликни „(?:Моје|Hold) \((\d+)\)“\./g, 'you have priority — click "Hold ($1)".'],
+          [/— имаш предност на (\d+)\./g, '— you have priority at $1.'],
           [/лицитирај (\d+)\. Правило: никад не прелази вредност боје коју стварно имаш\./g, 'bid $1. Rule: never bid above a suit you truly hold.'],
+          [/Правило: никад не прелази вредност боје коју стварно имаш\./g, 'Rule: never bid above a suit you truly hold.'],
+          [/Немаш довољно јаку боју за лицитацију\. У истој боји треба ти: 5\+ карата, или 3–4 карте са јаким врхом \(A-K, A-Q, A-J, K-Q\), или 4 слабије карте уз јака појачања са стране \(A и K у другим бојама или још једну дугу боју\)\./g, 'You do not have a strong enough suit to bid. In the same suit you need: 5+ cards, or 3–4 cards with strong honors on top (A-K, A-Q, A-J, K-Q), or 4 weaker cards with strong side support (A and K in other suits or another long suit).'],
           [/По iPREF правилу истините лицитације са 3–4 карте треба A-K, A-Q, A-J или K-Q (?:на челу|on top) \(или 4 карте уз A и K са стране \/ још једну добру боју од 4–5 карата\), односно било којих 5 карата — немој доводити саиграча у заблуду\./g, 'By iPREF truthful bidding rules, 3–4 cards need A-K, A-Q, A-J, or K-Q on top (or 4 cards with side A and K / another good 4–5 card suit), or any 5 cards — do not mislead your partner.'],
           [/Имаш истиниту опцију \(([^)]+)\), али је лицитација већ прешла њену вредност \((\d+)\) — немој прелазити своју боју\./g, 'You have a truthful option ($1), but the auction has already exceeded its value ($2) — do not bid above your suit.'],
-          [/Имаш истиниту опцију \(([^)]+)\), али је укупна рука преслаба\/ризична за сигурних 6 штихова \(симулација:/g, 'You have a truthful option ($1), but the overall hand is too weak/risky for a safe 6 tricks (sim:'],
+          [/Имаш истиниту опцију \(([^)]+)\), али је укупна рука преслаба\/ризична за сигурних (?:6 штихова|6 tricks) \(симулација:/g, 'You have a truthful option ($1), but the overall hand is too weak/risky for a safe 6 tricks (sim:'],
           [/Имаш истиниту опцију \(([^)]+)\), али је укупна рука преслаба\/ризична за сигуран пролаз без штиха \(симулација:/g, 'You have a truthful option ($1), but the overall hand is too weak/risky for a safe zero-trick Betl (sim:'],
           [/Оба противника су рекла „Даље“ — са ([^\s]+(?:\s[♠♦♥♣])?) \(([^)]+)\) можеш отворити са 2\./g, 'Both opponents passed — with $1 ($2) you can open with 2.'],
+          [/карте су означене зелено/g, 'cards are highlighted in green'],
           [/\(означене зелено\)/g, '(highlighted in green)'],
           [/избаци /g, 'discard '],
           [/у Бетлу избацујеш две најопасније високе карте/g, 'in Betl discard the two most dangerous high cards'],
-          [/чуваш адуте и кечеве, а чистиш слабе\/кратке споредне боје да би могао да сечеш/g, 'keep trumps and Aces while clearing weak short side suits to ruff'],
+          [/чуваш адуте и кечеве(?:, а|, and) чистиш слабе\/кратке споредне боје да би могао да сечеш/g, 'keep trumps and Aces while clearing weak short side suits to ruff'],
           [/чуваш високе карте и дуге боје за Санс/g, 'keep high honors and long suits for Sans'],
           [/процена пролаза/g, 'est. make rate'],
           [/пролаз (\d+)%/g, 'make $1%'],
@@ -6816,6 +6826,13 @@
           [/симулација: ~([\d.]+) шт\. до краја/g, 'sim: ~$1 tricks left'],
           [/сам ~([\d.]+) шт\. \(≥2 штиха: (\d+)%\), са партнером 4\+ шт\.: (\d+)%/g, 'solo ~$1 tr. (≥2 tricks: $2%), with partner 4+ tr.: $3%'],
           [/Сам \(≥2 штиха: (\d+)%\), са партнером 4\+ шт\.: (\d+)% — препорука: „Зовем“\./g, 'Solo (≥2 tricks: $1%), with partner 4+ tr.: $2% — recommendation: "Invite".'],
+          [/Сам \(≥2 штиха: (\d+)%\), са партнером 4\+ шт\.: (\d+)%\./g, 'Solo (≥2 tricks: $1%), with partner 4+ tr.: $2%.'],
+          [/Јак основ за пад одигравача\./g, 'Strong case to set declarer.'],
+          [/Без контре се уписује рефе\./g, 'Without Kontra a Refe is recorded.'],
+          [/Тражиш помоћ партнера за 4 штиха\./g, 'Seeking partner\'s help for 4 tricks.'],
+          [/Пик са талоном без рефеа игра се само на Контру — без контре уписује се рефе\./g, 'Unrefed Pik with talon is played only on Kontra — without Kontra a Refe is recorded.'],
+          [/Процена понуде: понуда ти одговара \(„Прихватам“\)\./g, 'Offer evaluation: the offer favors you ("Accept").'],
+          [/Процена понуде: понуда ти не одговара \(„Одбијам“ — играј даље\)\./g, 'Offer evaluation: the offer does not favor you ("Decline" — keep playing).'],
           [/~([\d.]+) шт\./g, '~$1 tr.'],
           [/\(≥2 штиха: (\d+)%\)/g, '(≥2 tricks: $1%)'],
           [/Једини дозвољен потез:/g, 'Only legal move:'],
@@ -6837,6 +6854,7 @@
           [/ад\./g, 'tr.'],
           [/боч\./g, 'side'],
           [/Имаш јак основ за Контру \(али памти: давалац контре сноси сву одговорност\)!/g, 'Strong case for Kontra (remember: Kontra giver bears all risk)!'],
+          [/Иди сигурно без контре\./g, 'Play it safe without Kontra.'],
           [/Иди сигурно \(„Може“\)\./g, 'Play it safe ("Play").'],
           [/Иди сигурно \(„Може“ \/ „Сам“ или „Зовем“ ако ти треба подршка\)\./g, 'Play it safe ("Play" / "Solo", or "Invite" if you need support).'],
           [/Правило полаза на Сансу:/g, 'Sans lead rule:'],

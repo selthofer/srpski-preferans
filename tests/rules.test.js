@@ -2279,12 +2279,12 @@ test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (acti
   assert.equal(api.getHand().prijavaMode, true, 'Bot sa 7 karoa na prvoj reči treba da otvori prijavaMode (IGRA)');
   assert.equal(api.getHand().prijavaLevel, 1);
 
-  // 4) Slaba ruka (bez istinite boje, Betla ili Sansa) daje jasan badge САВЕТ: ДАЉЕ + recommendedActionId === 'PASS'
+  // 4) Slaba ruka (bez istinite boje, Betla ili Sansa) daje jasan badge САВЕТ: ДАЉЕ + jasna 3 uslova u istoj boji bez suvišnog "Препорука:"
   const weakHand = [
-    card('PIK', '8'), card('PIK', 'J'),
-    card('KARO', '9'), card('KARO', 'Q'),
-    card('HERC', '7'), card('HERC', '8'), card('HERC', 'K'),
-    card('TREF', '8'), card('TREF', '10'), card('TREF', 'Q')
+    card('PIK', '10'), card('PIK', 'J'),
+    card('KARO', '9'), card('KARO', 'J'), card('KARO', 'K'),
+    card('HERC', '10'), card('HERC', 'J'), card('HERC', 'Q'),
+    card('TREF', '10'), card('TREF', 'K')
   ];
   const hWeak = makeBidHand(false, 0);
   hWeak.hands[0] = weakHand;
@@ -2292,6 +2292,13 @@ test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (acti
   const advWeak = api.runCoach();
   assert.equal(advWeak.actionLabel, 'САВЕТ: ДАЉЕ');
   assert.equal(advWeak.recommendedActionId, 'PASS');
+  assert.ok(advWeak.text.includes('У истој боји треба ти:'), advWeak.text);
+  assert.ok(advWeak.text.includes('5+ карата'), advWeak.text);
+  assert.ok(advWeak.text.includes('4 слабије карте уз јака појачања са стране'), advWeak.text);
+  assert.equal(advWeak.text.includes('Препорука:'), false, `Bez suvišnog ponavljanja "Препорука:": ${advWeak.text}`);
+  const advWeakEng = api.toEng(advWeak.text);
+  assert.ok(advWeakEng.includes('In the same suit you need:') && advWeakEng.includes('4 weaker cards'), advWeakEng);
+  assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(advWeakEng), `Ostala ćirilica u ENG prevodu za advWeak: ${advWeakEng}`);
 
   // 4b) Čist Betl iz ruke (sve boje počinju od 7, najviše 1 rupa) -> preporučuje БЕТЛ (ИЗ РУКЕ)!
   const cleanBetlHand = [
@@ -2307,10 +2314,23 @@ test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (acti
   assert.equal(advBetl.actionLabel, 'САВЕТ: БЕТЛ (ИЗ РУКЕ)');
   assert.equal(advBetl.recommendedActionId, 'PRIJAVA_BETL');
 
-  // 5) Svi novi САВЕТ bedževi i tekst za Igru iz ruke prevode se na ENG bez ostataka ćirilice
+  // 5) Svi novi САВЕТ bedževi i skraćeni tekstovi Savetnika prevode se na ENG bez ostataka ćirilice
   const engChecks = [
     advHand28.actionLabel,
     advHand28.text,
+    advWeak.text,
+    'Истинита лицитација (Херц ♥, ~6.4 шт., пролаз 72%) — имаш предност на 4.',
+    'Истинита лицитација (Херц ♥, ~6.4 шт., пролаз 72%). Правило: никад не прелази вредност боје коју стварно имаш.',
+    'Избор боје за Игру: Херц ♥ (~6.8 шт., пролаз 78%).',
+    'Немаш јачу истиниту боју од већ пријављене.',
+    'Одбацивање за Каро ♦ (~6.9 шт., пролаз 81%): карте су означене зелено — чуваш адуте и кечеве, а чистиш слабе/кратке споредне боје да би могао да сечеш.',
+    'Објава игре: Херц ♥ (~6.8 шт., процена пролаза 78%).',
+    'Симулација пролаза под контром: 84% (~7.4 шт.).',
+    'Симулација: ~4.2 шт. до краја.',
+    'Процена понуде: понуда ти одговара („Прихватам“).',
+    'Процена понуде: понуда ти не одговара („Одбијам“ — играј даље).',
+    'Пријављена је игра без талона — без сигурних 6+ штихова у руци не улази.',
+    'Пријављена је јака игра без талона — без јаче руке прескочи.',
     'САВЕТ: ДАЉЕ',
     'САВЕТ: 2',
     'САВЕТ: МОЈЕ (3)',
@@ -2318,13 +2338,13 @@ test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (acti
     'САВЕТ: САНС (ИЗ РУКЕ)',
     'САВЕТ: ИЗБАЦИ 9♠ и 9♦',
     'САВЕТ: ОБЈАВИ ХЕРЦ ♥',
+    'САВЕТ: ОДИГРАЈ K♥',
     'САВЕТ: ПРАТИМ',
     'САВЕТ: НЕ ПРАТИМ',
     'САВЕТ: САМ',
     'САВЕТ: ЗОВЕМ',
     'САВЕТ: КОНТРА (×2)',
     'САВЕТ: РЕКОНТРА (×4)',
-    'САВЕТ: ОДИГРАЈ K♥',
     'САВЕТ: ПРИХВАТАМ',
     'САВЕТ: ОДБИЈАМ'
   ];
