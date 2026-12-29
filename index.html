@@ -4600,22 +4600,31 @@
               };
             }
           } else {
-            const sims = GAME_LIST.map(id => {
-              const truthful = GAME_TYPES[id].trump
-                ? hasTruthfulSuitStrength(myCards, id)
-                : (id === 'BETL' ? hasTruthfulBetlShape(myCards) : hasTruthfulSansShape(myCards));
-              const sim = mcSimulateAsDeclarer(myCards, id, true, 48);
-              return { ...sim, truthful };
-            });
-            const truthfulSims = sims.filter(s => s.truthful);
-            const best = (truthfulSims.length > 0 ? truthfulSims : sims).reduce((a, b) =>
-              (b.winProb > a.winProb || (b.winProb === a.winProb && b.avgTricks > a.avgTricks)) ? b : a
-            );
+            const cardsKey = myCards.map(c => c.id).join(',');
+            if (!hand.coachBidPlan || hand.coachBidPlan.cardsKey !== cardsKey) {
+              const truthfulIds = GAME_LIST.filter(id =>
+                GAME_TYPES[id].trump
+                  ? hasTruthfulSuitStrength(myCards, id)
+                  : (id === 'BETL' ? hasTruthfulBetlShape(myCards) : hasTruthfulSansShape(myCards))
+              );
+              const evalIds = truthfulIds.length > 0 ? truthfulIds : GAME_LIST;
+              const sims = evalIds.map(id => {
+                const truthful = truthfulIds.includes(id);
+                const sim = mcSimulateAsDeclarer(myCards, id, true, truthful ? 96 : 36);
+                return { ...sim, truthful };
+              });
+              const bestPlan = sims.reduce((a, b) =>
+                (b.winProb > a.winProb || (b.winProb === a.winProb && b.avgTricks > a.avgTricks)) ? b : a
+              );
+              const handGamePlan = evaluateHandGameFromHand(myCards, 64);
+              hand.coachBidPlan = { cardsKey, best: bestPlan, handGameOpt: handGamePlan };
+            }
+            const best = hand.coachBidPlan.best;
             const gBest = GAME_TYPES[best.gameId];
             const bestTalonVal = (best.truthful && best.winProb >= 52) ? gBest.base : 0;
 
             // First word only: check for a clean Hand Game (Igra / Betl / Sans iz ruke)!
-            const handGameOpt = !hand.hasFirstWord[0] ? evaluateHandGameFromHand(myCards, 48) : null;
+            const handGameOpt = !hand.hasFirstWord[0] ? hand.coachBidPlan.handGameOpt : null;
             if (handGameOpt && handGameOpt.value >= bestTalonVal) {
               hand.coachPlannedGame = handGameOpt.gameId;
               const hgInfo = GAME_TYPES[handGameOpt.gameId];

@@ -2343,5 +2343,121 @@ test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (acti
   assert.ok(textHtml.includes('<span class="coach-suit-chip red">9♥</span>'), textHtml);
 });
 
+test('Ruka #34 (doslednost Savetnika kroz licitaciju): hand.coachBidPlan sprečava flip-flop između 2, Moje (3) i Moje (4)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => ({
+    className: '',
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {}, backgroundImage: '' },
+    dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { this.children.push(c); return c; },
+    textContent: '', innerHTML: '', title: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', dataset: {}, style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 412,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t29 = {
+      setState(m, h) {
+        match = m; hand = h;
+        soloAssistConfig.beginnerMode = true;
+        coachCache = { key: '', value: null };
+      },
+      runCoach() { coachCache = { key: '', value: null }; return getBeginnerAdvice(); },
+      getHand: () => hand
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t29;
+
+  // Ruka #34 iz skrinšota: 8♠ 10♠ Q♠, A♦, 7♣ 8♣, 9♥ J♥ Q♥ A♥ (granični Herc 4)
+  const hand34 = [
+    card('PIK', '8'), card('PIK', '10'), card('PIK', 'Q'),
+    card('KARO', 'A'),
+    card('TREF', '7'), card('TREF', '8'),
+    card('HERC', '9'), card('HERC', 'J'), card('HERC', 'Q'), card('HERC', 'A')
+  ];
+
+  // Testiraj 10 nezavisnih ruku: jednom kad Savetnik izračuna plan za ruku,
+  // NIKADA ne sme da protivreči sam sebi između 2 -> Moje (3) -> Moje (4)!
+  for (let trial = 0; trial < 10; trial++) {
+    const h = {
+      phase: 'BIDDING', dealer: 2, forehand: 0, declarer: null, turn: 0,
+      gameType: null, isHandGame: false, isUnrefedPikTalon: false,
+      passedBid: [false, false, false], hasSpokenRegular: [false, false, false],
+      hasFirstWord: [false, false, false],
+      currentBid: 0, highestBidder: null, bidHistory: [], callHistory: [],
+      prijavaMode: false, prijavaLevel: 0, prijavaLeader: null, prijavaIgraPlayers: [],
+      prijavaSuitIndex: 0, prijavaBestSuit: null, prijavaSuitWinner: null,
+      bubbles: ['', '', ''], talon: [card('KARO', '7'), card('KARO', '8')],
+      originalTalon: [card('KARO', '7'), card('KARO', '8')], talonRevealed: false,
+      callOrder: [], callIndex: 0, following: [false, false, false], callDecisions: [null, null, null],
+      inviter: null, kontraFactor: 1, kontraGiver: null, activePlayers: [],
+      currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0], trickLog: [], trickResolving: false,
+      playedCardIds: new Set(), voidSuits: Rules.createEmptyVoidSuits(),
+      hands: [hand34.slice(), [], []]
+    };
+    api.setState(makeMatch({ handNumber: 34 + trial }), h);
+
+    // Krug 1: otvaranje (currentBid = 0)
+    const a1 = api.runCoach();
+    assert.ok(api.getHand().coachBidPlan, 'hand.coachBidPlan mora biti sačuvan posle prve procene');
+    const savedWinProb = api.getHand().coachBidPlan.best.winProb;
+
+    // Krug 2: Milan licitirao 3, Jovan Dalje -> Ti imaš prednost za Moje (3)
+    h.hasFirstWord = [true, true, true];
+    h.hasSpokenRegular = [true, true, false];
+    h.passedBid = [false, false, true];
+    h.currentBid = 3;
+    h.highestBidder = 1;
+    const a2 = api.runCoach();
+
+    // Krug 3: Milan licitirao 4 -> Ti imaš prednost za Moje (4)
+    h.currentBid = 4;
+    h.highestBidder = 1;
+    const a3 = api.runCoach();
+
+    assert.equal(api.getHand().coachBidPlan.best.winProb, savedWinProb, 'coachBidPlan NE sme da se menja tokom iste licitacije');
+    if (a1.recommendedActionId === 'BID_2') {
+      assert.equal(a2.recommendedActionId, 'HOLD', `Krug 2: posle saveta 2 mora savetovati Moje (3), dobijeno ${a2.recommendedActionId}`);
+      assert.equal(a3.recommendedActionId, 'HOLD', `Krug 3: posle saveta 2 i Moje (3) mora dosledno savetovati Moje (4), dobijeno ${a3.recommendedActionId}`);
+    } else if (a1.recommendedActionId === 'PASS') {
+      assert.equal(a2.recommendedActionId, 'PASS');
+      assert.equal(a3.recommendedActionId, 'PASS');
+    }
+
+    // Krug 4: Milan licitirao 5 (prelazi vrednost Herca = 4) -> uvek prelazi na ДАЉЕ!
+    h.currentBid = 5;
+    h.highestBidder = 1;
+    const a4 = api.runCoach();
+    assert.equal(a4.recommendedActionId, 'PASS', 'Na 5 (iznad Herca 4) Savetnik mora reći ДАЉЕ');
+    assert.equal(a4.actionLabel, 'САВЕТ: ДАЉЕ');
+  }
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);
