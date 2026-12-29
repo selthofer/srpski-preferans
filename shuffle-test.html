@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <title>Srpski Preferans — Test 3D mešanja i deljenja</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --felt-light: #1a6646;
+      --felt-mid: #104630;
+      --felt-dark: #07261a;
+      --gold: #eab308;
+      --panel-bg: rgba(9, 17, 29, 0.84);
+      --border: rgba(255, 255, 255, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #0f172a 0%, #060a12 100%);
+      color: #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fde68a;
+      letter-spacing: 0.01em;
+    }
+
+    .brand p {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+    }
+
+    select, button {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+    }
+
+    select:hover, button:hover {
+      border-color: rgba(250, 204, 21, 0.5);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #090d16;
+      font-weight: 700;
+      border-color: #fbbf24;
+      padding: 8px 16px;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .btn-toggle.active {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(52, 211, 153, 0.6);
+      color: #a7f3d0;
+    }
+
+    .btn-toggle.muted {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+
+    .felt-stage {
+      position: relative;
+      width: 100%;
+      max-width: 1040px;
+      height: min(64vh, 580px);
+      min-height: 430px;
+      border-radius: 26px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 45%, var(--felt-light) 0%, var(--felt-mid) 52%, var(--felt-dark) 100%);
+      border: 6px solid #3b2616;
+      box-shadow:
+        inset 0 0 60px rgba(0, 0, 0, 0.55),
+        0 20px 45px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+      user-select: none;
+    }
+
+    .felt-stage::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: 18px;
+      border: 1px solid rgba(250, 204, 21, 0.18);
+      pointer-events: none;
+    }
+
+    .top-seats {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .seat-box {
+      min-width: 148px;
+      max-width: 220px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(6, 14, 24, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .seat-box.is-dealer {
+      border-color: rgba(250, 204, 21, 0.72);
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.22);
+    }
+
+    .seat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .dealer-pill {
+      display: none;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #f59e0b;
+      color: #090d16;
+      font-size: 0.68rem;
+      font-weight: 800;
+    }
+
+    .seat-box.is-dealer .dealer-pill {
+      display: inline-block;
+    }
+
+    .seat-sub {
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+
+    .center-talon {
+      align-self: center;
+      width: 156px;
+      height: 104px;
+      border-radius: 16px;
+      border: 1.5px dashed rgba(250, 204, 21, 0.34);
+      background: rgba(0, 0, 0, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: rgba(253, 230, 138, 0.7);
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      position: relative;
+      z-index: 2;
+    }
+
+    .south-zone {
+      align-self: center;
+      width: min(460px, 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .south-hand-preview {
+      display: flex;
+      gap: 4px;
+      min-height: 22px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-card-pip {
+      width: 18px;
+      height: 24px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+      border: 1px solid #94a3b8;
+      opacity: 0;
+      transform: translateY(8px) scale(0.9);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .mini-card-pip.shown {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .status-bar {
+      width: 100%;
+      max-width: 1040px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+
+    .stat-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+    }
+
+    .stat-val {
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .stat-val.accent {
+      color: #fde68a;
+    }
+
+    .hint-note {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      text-align: center;
+    }
+
+    @media (max-width: 640px) {
+      .seat-box { min-width: 120px; padding: 8px 10px; }
+      .felt-stage { min-height: 390px; padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Srpski Preferans — 3D Mešanje i Deljenje (Korak 1 Test)</h1>
+      <p>Three.js ES Module • 1 Draw Call (InstancedMesh) • iPREF smer suprotno kazaljci na satu • Proceduralni Web Audio</p>
+    </div>
+    <div class="ctrl-group">
+      <button id="btn-play" class="btn-primary" type="button">🃏 Shuffle &amp; Deal</button>
+      <button id="btn-mute" class="btn-toggle active" type="button">🔊 Zvuk: ON</button>
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Podešavanja animacije">
+    <label class="ctrl-group">
+      Mešanje:
+      <select id="sel-shuffle">
+        <option value="">Nasumično (Random)</option>
+        <option value="riffle">Riffle + Bridge</option>
+        <option value="overhand">Overhand</option>
+        <option value="washCut">Wash &amp; Cut</option>
+      </select>
+    </label>
+
+    <label class="ctrl-group">
+      Deljenje (iPREF):
+      <select id="sel-deal">
+        <option value="">Nasumično (Random)</option>
+        <option value="classic">Classic (5-5-5 • 2 • 5-5-5)</option>
+        <option value="splitTalon">Split Talon (5-5-5 • 1 • 5 • 1 • 5-5)</option>
+      </select>
+    </label>
+
+    <label class="ctrl-group">
+      Delilac:
+      <select id="sel-dealer">
+        <option value="south">Jug — Ti</option>
+        <option value="east">Desno — Milan</option>
+        <option value="west">Levo — Jovan</option>
+      </select>
+    </label>
+
+    <label class="ctrl-group">
+      Brzina:
+      <select id="sel-speed">
+        <option value="1">Puna (1.0×)</option>
+        <option value="1.65">Brza (1.65×)</option>
+      </select>
+    </label>
+
+    <label class="ctrl-group">
+      Poleđina:
+      <select id="sel-theme">
+        <option value="navy">Plava</option>
+        <option value="crimson">Bordo</option>
+      </select>
+    </label>
+
+    <label class="ctrl-group">
+      <input id="chk-rotate" type="checkbox" checked />
+      Rotiraj delioca (nadesno)
+    </label>
+
+    <label class="ctrl-group">
+      <input id="chk-reuse" type="checkbox" />
+      Reuse WebGL (0ms recompile)
+    </label>
+  </section>
+
+  <main id="felt-table" class="felt-stage" title="Klikni na sto tokom animacije za preskakanje">
+    <div class="top-seats">
+      <div id="seat-west" class="seat-box">
+        <div class="seat-head">
+          <span>Jovan (Levo)</span>
+          <span class="dealer-pill">DELILAC</span>
+        </div>
+        <div class="seat-sub">West • seat-2</div>
+      </div>
+
+      <div id="seat-east" class="seat-box">
+        <div class="seat-head">
+          <span>Milan (Desno)</span>
+          <span class="dealer-pill">DELILAC</span>
+        </div>
+        <div class="seat-sub">East • seat-1</div>
+      </div>
+    </div>
+
+    <div id="talon-zone" class="center-talon">
+      <strong>TALON</strong>
+      <span>2 karte</span>
+    </div>
+
+    <div class="south-zone">
+      <div id="south-pips" class="south-hand-preview" aria-hidden="true"></div>
+      <div id="seat-south" class="seat-box is-dealer" style="width: 100%; max-width: 300px; align-items: center;">
+        <div class="seat-head" style="width: 100%;">
+          <span>Ti (Jug)</span>
+          <span class="dealer-pill">DELILAC</span>
+        </div>
+        <div class="seat-sub" id="south-wave-status">South • seat-0 (čeka deljenje)</div>
+      </div>
+    </div>
+  </main>
+
+  <section class="status-bar" aria-live="polite">
+    <div class="stat-cell">
+      <span class="stat-label">Izabrano mešanje</span>
+      <span id="out-shuffle" class="stat-val accent">—</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-label">Izabrano deljenje</span>
+      <span id="out-deal" class="stat-val accent">—</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-label">Redosled (suprotno kazaljci)</span>
+      <span id="out-order" class="stat-val">—</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-label">Prosečan frame / Trajanje</span>
+      <span id="out-perf" class="stat-val">—</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-label">WebGL Draw Calls</span>
+      <span id="out-draws" class="stat-val">—</span>
+    </div>
+  </section>
+
+  <p class="hint-note">Savet: Klikni na zeleni sto (ili pritisni Space) tokom animacije da testiraš trenutno preskakanje (skip).</p>
+
+  <script type="module">
+    import { playPreferansShuffle, disposePreferansShuffle } from './preferans-shuffle.js';
+
+    const feltTable = document.getElementById('felt-table');
+    const btnPlay = document.getElementById('btn-play');
+    const btnMute = document.getElementById('btn-mute');
+    const selShuffle = document.getElementById('sel-shuffle');
+    const selDeal = document.getElementById('sel-deal');
+    const selDealer = document.getElementById('sel-dealer');
+    const selSpeed = document.getElementById('sel-speed');
+    const selTheme = document.getElementById('sel-theme');
+    const chkRotate = document.getElementById('chk-rotate');
+    const chkReuse = document.getElementById('chk-reuse');
+
+    const outShuffle = document.getElementById('out-shuffle');
+    const outDeal = document.getElementById('out-deal');
+    const outOrder = document.getElementById('out-order');
+    const outPerf = document.getElementById('out-perf');
+    const outDraws = document.getElementById('out-draws');
+    const southWaveStatus = document.getElementById('south-wave-status');
+    const southPips = document.getElementById('south-pips');
+
+    const SEAT_LABELS = { south: 'Ti (Jug)', east: 'Milan (Desno)', west: 'Jovan (Levo)' };
+    const NEXT_DEALER_CCW = { south: 'east', east: 'west', west: 'south' };
+
+    let soundEnabled = true;
+    let running = false;
+
+    // Build 10 preview pips representing South's 10 cards arriving in 2 waves (5 + 5)
+    const pipEls = [];
+    for (let i = 0; i < 10; i++) {
+      const pip = document.createElement('div');
+      pip.className = 'mini-card-pip';
+      southPips.appendChild(pip);
+      pipEls.push(pip);
+    }
+
+    function resetSouthPips() {
+      pipEls.forEach((p) => p.classList.remove('shown'));
+      southWaveStatus.textContent = 'South • seat-0 (mešanje u toku...)';
+    }
+
+    function revealSouthWave(wave) {
+      const from = wave === 1 ? 0 : 5;
+      const to = wave === 1 ? 5 : 10;
+      for (let i = from; i < to; i++) pipEls[i].classList.add('shown');
+      southWaveStatus.textContent = wave === 1
+        ? 'South • primljeno prvih 5 karata...'
+        : 'South • primljeno svih 10 karata!';
+    }
+
+    function syncDealerBadges() {
+      const d = selDealer.value;
+      document.getElementById('seat-south').classList.toggle('is-dealer', d === 'south');
+      document.getElementById('seat-east').classList.toggle('is-dealer', d === 'east');
+      document.getElementById('seat-west').classList.toggle('is-dealer', d === 'west');
+    }
+    selDealer.addEventListener('change', syncDealerBadges);
+    syncDealerBadges();
+
+    btnMute.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      btnMute.textContent = soundEnabled ? '🔊 Zvuk: ON' : '🔇 Zvuk: OFF';
+      btnMute.classList.toggle('active', soundEnabled);
+      btnMute.classList.toggle('muted', !soundEnabled);
+    });
+
+    chkReuse.addEventListener('change', () => {
+      if (!chkReuse.checked) disposePreferansShuffle();
+    });
+
+    async function runShuffleTest() {
+      if (running) return;
+      running = true;
+      btnPlay.disabled = true;
+      resetSouthPips();
+      syncDealerBadges();
+
+      const dealerSeat = selDealer.value;
+      const res = await playPreferansShuffle(feltTable, {
+        shuffleStyle: selShuffle.value || undefined,
+        dealStyle: selDeal.value || undefined,
+        dealerSeat,
+        speed: parseFloat(selSpeed.value) || 1,
+        cardBackTheme: selTheme.value,
+        soundEnabled,
+        reuseRenderer: chkReuse.checked,
+        respectReducedMotion: false, // always allow visual verification on test page
+        seatElements: {
+          south: '#seat-south',
+          east: '#seat-east',
+          west: '#seat-west',
+          talon: '#talon-zone'
+        },
+        onSouthWave: revealSouthWave
+      });
+
+      const fps = res.avgFrameTimeMs > 0 ? Math.round(1000 / res.avgFrameTimeMs) : 0;
+      outShuffle.textContent = res.shuffleStyle + (res.skipped ? ' (preskočeno)' : '');
+      outDeal.textContent = res.dealStyle === 'classic'
+        ? 'classic (5-5-5 • 2 • 5-5-5)'
+        : 'splitTalon (5-5-5 • 1 • 5 • 1 • 5-5)';
+      outOrder.textContent = res.dealOrder.map((s) => SEAT_LABELS[s]).join(' → ');
+      outPerf.textContent = res.fallback
+        ? `Fallback (${res.error || 'reduced-motion'})`
+        : `${res.avgFrameTimeMs} ms (~${fps} FPS) • ${res.durationMs} ms`;
+      outDraws.textContent = res.fallback ? '0 (fallback)' : `${res.drawCalls} draw call (32 karte)`;
+
+      if (chkRotate.checked) {
+        selDealer.value = NEXT_DEALER_CCW[dealerSeat];
+        syncDealerBadges();
+      }
+
+      running = false;
+      btnPlay.disabled = false;
+    }
+
+    btnPlay.addEventListener('click', runShuffleTest);
+    window.addEventListener('beforeunload', () => disposePreferansShuffle());
+  </script>
+</body>
+</html>
