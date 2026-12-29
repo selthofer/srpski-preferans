@@ -2181,5 +2181,157 @@ test('Srednjovekovne dvorske karte (Lazar, Milica, Obilić): WebP fajlovi, creat
   }
 });
 
+test('Ruka #28 (7 karoa iz ruke -> Igra) i strukturisan pregledan Savetnik (actionLabel + označavanje dugmeta)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => ({
+    className: '',
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {}, backgroundImage: '' },
+    dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { this.children.push(c); return c; },
+    textContent: '', innerHTML: '', title: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', dataset: {}, style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 412,
+      AudioContext: null, webkitAudioContext: null
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t28 = {
+      setState(m, h) {
+        match = m; hand = h;
+        soloAssistConfig.beginnerMode = true;
+        soloAssistConfig.botDifficulty = 'standard';
+        coachCache = { key: '', value: null };
+      },
+      runCoach() { coachCache = { key: '', value: null }; return getBeginnerAdvice(); },
+      runBotBid: (p) => botBid(p),
+      getHand: () => hand,
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t28;
+
+  // Ruka #28 iz skrinšota: 8♠, 7♦ 8♦ 9♦ J♦ Q♦ K♦ A♦, 10♣ K♣
+  const hand28 = [
+    card('PIK', '8'),
+    card('KARO', '7'), card('KARO', '8'), card('KARO', '9'),
+    card('KARO', 'J'), card('KARO', 'Q'), card('KARO', 'K'), card('KARO', 'A'),
+    card('TREF', '10'), card('TREF', 'K')
+  ];
+  const makeBidHand = (hasFirstWord0, turnSeat = 0) => ({
+    phase: 'BIDDING', dealer: 0, forehand: 1, declarer: null, turn: turnSeat,
+    gameType: null, isHandGame: false, isUnrefedPikTalon: false,
+    passedBid: [false, false, false], hasSpokenRegular: [false, false, false],
+    hasFirstWord: [hasFirstWord0, false, false],
+    currentBid: 0, highestBidder: null, bidHistory: [], callHistory: [],
+    prijavaMode: false, prijavaLevel: 0, prijavaLeader: null, prijavaIgraPlayers: [],
+    prijavaSuitIndex: 0, prijavaBestSuit: null, prijavaSuitWinner: null,
+    bubbles: ['', '', ''], talon: [card('HERC', '7'), card('HERC', '8')],
+    originalTalon: [card('HERC', '7'), card('HERC', '8')], talonRevealed: false,
+    callOrder: [], callIndex: 0, following: [false, false, false], callDecisions: [null, null, null],
+    inviter: null, kontraFactor: 1, kontraGiver: null, activePlayers: [],
+    currentTrick: [], trickNumber: 1, tricksWon: [0, 0, 0], trickLog: [], trickResolving: false,
+    playedCardIds: new Set(), voidSuits: Rules.createEmptyVoidSuits(),
+    hands: turnSeat === 0 ? [hand28.slice(), [], []] : [[], hand28.slice(), []]
+  });
+
+  // 1) Na prvoj reči (Ruka #28): Savetnik MORA preporučiti IGRA (Karo ♦) sa jasnim badge-om i recommendedActionId === 'IGRA'
+  api.setState(makeMatch({ handNumber: 28 }), makeBidHand(false, 0));
+  const advHand28 = api.runCoach();
+  assert.equal(advHand28.recommendedActionId, 'IGRA', `Ruka #28 treba da preporuči IGRA, dobijeno: ${advHand28.recommendedActionId} / ${advHand28.actionLabel}`);
+  assert.equal(advHand28.actionLabel, 'САВЕТ: ИГРА (КАРО ♦)', advHand28.actionLabel);
+  assert.equal(advHand28.actionTone, 'violet');
+
+  // 2) Ako je prva reč već prošla (hasFirstWord[0] === true), Igra više nije dozvoljena -> preporučuje 2
+  api.setState(makeMatch({ handNumber: 28 }), makeBidHand(true, 0));
+  const advAfterFirst = api.runCoach();
+  assert.equal(advAfterFirst.recommendedActionId, 'BID_2', `Posle prve reči treba BID_2, dobijeno: ${advAfterFirst.recommendedActionId}`);
+  assert.equal(advAfterFirst.actionLabel, 'САВЕТ: 2');
+
+  // 3) Bot sa istom rukom (#28) na prvoj reči takođe prijavljuje IGRA
+  api.setState(makeMatch({ handNumber: 28 }), makeBidHand(false, 1));
+  api.runBotBid(1);
+  assert.equal(api.getHand().prijavaMode, true, 'Bot sa 7 karoa na prvoj reči treba da otvori prijavaMode (IGRA)');
+  assert.equal(api.getHand().prijavaLevel, 1);
+
+  // 4) Slaba ruka (bez istinite boje, Betla ili Sansa) daje jasan badge САВЕТ: ДАЉЕ + recommendedActionId === 'PASS'
+  const weakHand = [
+    card('PIK', '8'), card('PIK', 'J'),
+    card('KARO', '9'), card('KARO', 'Q'),
+    card('HERC', '7'), card('HERC', '8'), card('HERC', 'K'),
+    card('TREF', '8'), card('TREF', '10'), card('TREF', 'Q')
+  ];
+  const hWeak = makeBidHand(false, 0);
+  hWeak.hands[0] = weakHand;
+  api.setState(makeMatch({ handNumber: 29 }), hWeak);
+  const advWeak = api.runCoach();
+  assert.equal(advWeak.actionLabel, 'САВЕТ: ДАЉЕ');
+  assert.equal(advWeak.recommendedActionId, 'PASS');
+
+  // 4b) Čist Betl iz ruke (sve boje počinju od 7, najviše 1 rupa) -> preporučuje БЕТЛ (ИЗ РУКЕ)!
+  const cleanBetlHand = [
+    card('PIK', '7'), card('PIK', '8'), card('PIK', '9'),
+    card('KARO', '7'), card('KARO', '8'), card('KARO', '9'),
+    card('HERC', '7'), card('HERC', '8'),
+    card('TREF', '7'), card('TREF', '9')
+  ];
+  const hCleanBetl = makeBidHand(false, 0);
+  hCleanBetl.hands[0] = cleanBetlHand;
+  api.setState(makeMatch({ handNumber: 30 }), hCleanBetl);
+  const advBetl = api.runCoach();
+  assert.equal(advBetl.actionLabel, 'САВЕТ: БЕТЛ (ИЗ РУКЕ)');
+  assert.equal(advBetl.recommendedActionId, 'PRIJAVA_BETL');
+
+  // 5) Svi novi САВЕТ bedževi i tekst za Igru iz ruke prevode se na ENG bez ostataka ćirilice
+  const engChecks = [
+    advHand28.actionLabel,
+    advHand28.text,
+    'САВЕТ: ДАЉЕ',
+    'САВЕТ: 2',
+    'САВЕТ: МОЈЕ (3)',
+    'САВЕТ: БЕТЛ (ИЗ РУКЕ)',
+    'САВЕТ: САНС (ИЗ РУКЕ)',
+    'САВЕТ: ИЗБАЦИ 9♠ и 9♦',
+    'САВЕТ: ОБЈАВИ ХЕРЦ ♥',
+    'САВЕТ: ПРАТИМ',
+    'САВЕТ: НЕ ПРАТИМ',
+    'САВЕТ: САМ',
+    'САВЕТ: ЗОВЕМ',
+    'САВЕТ: КОНТРА (×2)',
+    'САВЕТ: РЕКОНТРА (×4)',
+    'САВЕТ: ОДИГРАЈ K♥',
+    'САВЕТ: ПРИХВАТАМ',
+    'САВЕТ: ОДБИЈАМ'
+  ];
+  for (const s of engChecks) {
+    const eng = api.toEng(s);
+    assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(eng), `Ostala ćirilica u ENG prevodu za "${s}": ${eng}`);
+  }
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

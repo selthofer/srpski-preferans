@@ -135,6 +135,11 @@
       border: 2px solid #34d399;
       box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.35), 0 6px 14px rgba(0, 0, 0, 0.4);
     }
+    .coach-btn-rec {
+      outline: 2.5px solid #34d399;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.28), 0 8px 18px rgba(0, 0, 0, 0.42) !important;
+    }
     .playing-card.disabled-card {
       opacity: 0.45;
       filter: grayscale(0.25);
@@ -627,11 +632,12 @@
           </div>
 
           <!-- Beginner Mode Coach Box -->
-          <div id="coach-box" class="hidden w-full max-w-xl xl:max-w-2xl bg-indigo-950/85 border border-indigo-400/45 rounded-xl px-3.5 py-2.5 text-left shadow-lg space-y-1">
-            <div class="flex items-center gap-1.5 text-[11px] font-bold text-indigo-300 uppercase tracking-wide">
-              <span>🎓 Саветник (мод Почетник)</span>
+          <div id="coach-box" class="hidden w-full max-w-xl xl:max-w-2xl bg-indigo-950/90 border border-indigo-400/45 rounded-xl px-3.5 py-2.5 text-left shadow-lg space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-indigo-300 uppercase tracking-wide">🎓 Саветник (мод Почетник)</span>
+              <span id="coach-action-badge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide border shadow-sm"></span>
             </div>
-            <p id="coach-text" class="text-xs sm:text-sm text-indigo-50 leading-snug"></p>
+            <p id="coach-text" class="text-xs sm:text-sm text-indigo-100/95 leading-snug"></p>
             <p id="coach-partner-note" class="hidden text-[11px] sm:text-xs text-amber-200/95 bg-indigo-900/60 border border-indigo-400/30 rounded-lg px-2.5 py-1.5 leading-snug"></p>
           </div>
 
@@ -3306,13 +3312,84 @@
         return plan;
       }
 
+      // Evaluates whether a 10-card hand qualifies for a clean Hand Game (Igra / Betl / Sans) without talon
+      function isCleanHandBetl(cards) {
+        if (!hasTruthfulBetlShape(cards)) return false;
+        let totalGaps = 0;
+        for (const s of SUITS) {
+          const sc = cards.filter(c => c.suit === s).sort((a, b) => a.value - b.value);
+          if (sc.length === 0) continue;
+          if (sc[0].value > 0) return false; // Bez 7 u boji protivnik može lako da uhvati na polazu
+          let suitMaxGap = 0;
+          for (let i = 0; i < sc.length; i++) {
+            const gap = sc[i].value - i;
+            if (gap > suitMaxGap) suitMaxGap = gap;
+          }
+          if (suitMaxGap > 1) return false;
+          totalGaps += suitMaxGap;
+        }
+        return totalGaps <= 1;
+      }
+
+      function evaluateHandGameFromHand(cards, trials = 44) {
+        if (!Array.isArray(cards) || cards.length !== 10) return null;
+        if (hasTruthfulSansShape(cards)) {
+          const sim = mcSimulateAsDeclarer(cards, 'SANS', false, trials);
+          if (sim.winProb >= 88 && sim.avgTricks >= 6.8) {
+            return { action: 'PRIJAVA_SANS', level: 3, gameId: 'SANS', value: 8, sim };
+          }
+        }
+        if (isCleanHandBetl(cards)) {
+          const sim = mcSimulateAsDeclarer(cards, 'BETL', false, trials);
+          if (sim.winProb >= 92) {
+            return { action: 'PRIJAVA_BETL', level: 2, gameId: 'BETL', value: 7, sim };
+          }
+        }
+        let bestSuitOpt = null;
+        for (const suit of SUITS) {
+          if (!hasTruthfulSuitStrength(cards, suit)) continue;
+          const sim = mcSimulateAsDeclarer(cards, suit, false, trials);
+          const minProb = suit === 'PIK' ? 85 : 88;
+          const minTricks = suit === 'PIK' ? 6.6 : 6.8;
+          if (sim.winProb >= minProb && sim.avgTricks >= minTricks) {
+            const val = GAME_TYPES[suit].base + 1; // Pik 3, Karo 4, Herc 5, Tref 6
+            if (
+              !bestSuitOpt ||
+              val > bestSuitOpt.value ||
+              (val === bestSuitOpt.value && (sim.winProb > bestSuitOpt.sim.winProb || (sim.winProb === bestSuitOpt.sim.winProb && sim.avgTricks > bestSuitOpt.sim.avgTricks)))
+            ) {
+              bestSuitOpt = { action: 'IGRA', level: 1, gameId: suit, value: val, sim };
+            }
+          }
+        }
+        return bestSuitOpt;
+      }
+
       function botBid(p) {
+        const prof = getBotDifficultyProfile();
         if (hand.prijavaMode) {
+          if (!hand.hasFirstWord[p]) {
+            const hg = evaluateHandGameFromHand(hand.hands[p], prof.betlSansTrials);
+            if (hg) {
+              if (hg.level === 3 && hand.prijavaLevel < 3) { handleBidAction(p, 'PRIJAVA_SANS'); return; }
+              if (hg.level === 2 && hand.prijavaLevel < 2) { handleBidAction(p, 'PRIJAVA_BETL'); return; }
+              if (hg.level === 1 && hand.prijavaLevel === 1 && hg.sim.winProb >= 90) { handleBidAction(p, 'IGRA'); return; }
+            }
+          }
           handleBidAction(p, 'PASS');
           return;
         }
         const plan = computeBotBidPlan(p);
         let maxBid = plan.maxBid;
+
+        // First word only: check for a clean Hand Game (Igra / Betl / Sans iz ruke)
+        if (!hand.hasFirstWord[p]) {
+          const hg = evaluateHandGameFromHand(hand.hands[p], prof.betlSansTrials);
+          if (hg && hg.value >= maxBid && (hg.level >= 2 || (hg.sim.winProb >= 90 && hg.sim.avgTricks >= 7.0))) {
+            handleBidAction(p, hg.action);
+            return;
+          }
+        }
 
         const activeCount = [0, 1, 2].filter(i => !hand.passedBid[i]).length;
         if (activeCount === 1 && hand.currentBid === 0 && maxBid === 0 && plan.canOpenAtTwo) {
@@ -4425,7 +4502,11 @@
             sumUtility += utility;
             sumTricks += sideTricks;
           }
-          const avgUtility = sumUtility / sampledDeals.length;
+          const forcingBonus = (
+            !isDeclarer && !isBetl && trump && hand.currentTrick.length === 0 &&
+            cand.suit !== trump && cand.value <= 4 && declVoidSuits.includes(cand.suit)
+          ) ? 0.08 : 0;
+          const avgUtility = (sumUtility / sampledDeals.length) + forcingBonus;
           const avgTricks = sumTricks / sampledDeals.length;
           const isBetter = (isBetl && isDeclarer) ? (avgUtility < bestScore - 1e-6) : (avgUtility > bestScore + 1e-6);
           const isTie = Math.abs(avgUtility - bestScore) <= 1e-6;
@@ -4451,20 +4532,55 @@
         if (hand.phase === 'BIDDING' && hand.turn === 0) {
           if (hand.prijavaMode) {
             if (hand.prijavaLevel < 3 && hasTruthfulSansShape(myCards) && mcSimulateAsDeclarer(myCards, 'SANS', false, 36).winProb >= 65) {
-              res = { text: 'Пријављена игра: имаш јаку руку за Санс из руке — можеш да пријавиш „Санс“.', partnerNote: '', recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: САНС (ИЗ РУКЕ)',
+                actionTone: 'violet',
+                recommendedActionId: 'PRIJAVA_SANS',
+                text: 'Пријављена игра: имаш јаку руку за Санс из руке — можеш да пријавиш „Санс“.',
+                partnerNote: '',
+                recommendedCardId: null
+              };
             } else if (hand.prijavaLevel < 2 && hasTruthfulBetlShape(myCards) && mcSimulateAsDeclarer(myCards, 'BETL', false, 36).winProb >= 65) {
-              res = { text: 'Пријављена игра: имаш чисту руку за Бетл из руке — можеш да пријавиш „Бетл“.', partnerNote: '', recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: БЕТЛ (ИЗ РУКЕ)',
+                actionTone: 'violet',
+                recommendedActionId: 'PRIJAVA_BETL',
+                text: 'Пријављена игра: имаш чисту руку за Бетл из руке — можеш да пријавиш „Бетл“.',
+                partnerNote: '',
+                recommendedCardId: null
+              };
             } else if (hand.prijavaLevel === 1) {
               const bestHandSuit = SUITS.filter(s => hasTruthfulSuitStrength(myCards, s))
                 .map(s => ({ s, sim: mcSimulateAsDeclarer(myCards, s, false, 30) }))
                 .sort((a, b) => b.sim.winProb - a.sim.winProb)[0];
               if (bestHandSuit && bestHandSuit.sim.winProb >= 65) {
-                res = { text: `Пријављена игра: имаш добру руку без талона (${GAME_TYPES[bestHandSuit.s].name}, ~${bestHandSuit.sim.avgTricks} шт.) — можеш да кажеш „Игра“.`, partnerNote: '', recommendedCardId: null };
+                res = {
+                  actionLabel: `САВЕТ: ИГРА (${GAME_TYPES[bestHandSuit.s].name.toUpperCase()})`,
+                  actionTone: 'violet',
+                  recommendedActionId: 'IGRA',
+                  text: `Пријављена игра: имаш добру руку без талона (${GAME_TYPES[bestHandSuit.s].name}, ~${bestHandSuit.sim.avgTricks} шт.) — можеш да кажеш „Игра“.`,
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
               } else {
-                res = { text: 'Пријављена је игра без талона — препорука је „Даље“ осим ако већ имаш сигурних 6+ штихова у руци.', partnerNote: '', recommendedCardId: null };
+                res = {
+                  actionLabel: 'САВЕТ: ДАЉЕ',
+                  actionTone: 'neutral',
+                  recommendedActionId: 'PASS',
+                  text: 'Пријављена је игра без талона — препорука је „Даље“ осим ако већ имаш сигурних 6+ штихова у руци.',
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
               }
             } else {
-              res = { text: 'Пријављена је јака игра без талона — препорука: „Даље“.', partnerNote: '', recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: ДАЉЕ',
+                actionTone: 'neutral',
+                recommendedActionId: 'PASS',
+                text: 'Пријављена је јака игра без талона — препорука: „Даље“.',
+                partnerNote: '',
+                recommendedCardId: null
+              };
             }
           } else {
             const sims = GAME_LIST.map(id => {
@@ -4479,22 +4595,90 @@
               (b.winProb > a.winProb || (b.winProb === a.winProb && b.avgTricks > a.avgTricks)) ? b : a
             );
             const gBest = GAME_TYPES[best.gameId];
-            const activeCount = [0, 1, 2].filter(i => !hand.passedBid[i]).length;
-            const canOpenBorderlineTwo = activeCount === 1 && hand.currentBid === 0 && best.truthful && best.winProb >= 46 && GAME_TYPES[best.gameId].trump;
-            if (best.truthful && (best.winProb >= 52 || canOpenBorderlineTwo)) hand.coachPlannedGame = best.gameId;
-            if (best.truthful && best.winProb >= 52 && canHold(0) && hand.currentBid <= gBest.base) {
-              res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): имаш предност — кликни „Моје (${hand.currentBid})“.`, partnerNote: '', recommendedCardId: null };
-            } else if (best.truthful && best.winProb >= 52 && canRaiseRegular(0) && nextRegularBidValue() <= gBest.base) {
-              res = { text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): лицитирај ${nextRegularBidValue()}. Правило: никад не прелази вредност боје коју стварно имаш.`, partnerNote: '', recommendedCardId: null };
-            } else if (canOpenBorderlineTwo && canRaiseRegular(0)) {
-              res = { text: `Оба противника су рекла „Даље“ — са ${gBest.name} (~${best.avgTricks} шт., пролаз ${best.winProb}%) можеш отворити са 2.`, partnerNote: '', recommendedCardId: null };
-            } else if (best.truthful && best.winProb >= 52) {
-              res = { text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%), али је лицитација већ прешла њену вредност (${gBest.base}) — немој прелазити своју боју.`, partnerNote: '', recommendedCardId: null };
-            } else if (best.truthful) {
-              const goalTxt = best.gameId === 'BETL' ? 'сигуран пролаз без штиха' : 'сигурних 6 штихова';
-              res = { text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}), али је укупна рука преслаба/ризична за ${goalTxt} (симулација: ~${best.avgTricks} шт., пролаз ${best.winProb}%).`, partnerNote: '', recommendedCardId: null };
+            const bestTalonVal = (best.truthful && best.winProb >= 52) ? gBest.base : 0;
+
+            // First word only: check for a clean Hand Game (Igra / Betl / Sans iz ruke)!
+            const handGameOpt = !hand.hasFirstWord[0] ? evaluateHandGameFromHand(myCards, 48) : null;
+            if (handGameOpt && handGameOpt.value >= bestTalonVal) {
+              hand.coachPlannedGame = handGameOpt.gameId;
+              const hgInfo = GAME_TYPES[handGameOpt.gameId];
+              const hgActionLbl = handGameOpt.action === 'PRIJAVA_SANS'
+                ? 'САВЕТ: САНС (ИЗ РУКЕ)'
+                : handGameOpt.action === 'PRIJAVA_BETL'
+                  ? 'САВЕТ: БЕТЛ (ИЗ РУКЕ)'
+                  : `САВЕТ: ИГРА (${hgInfo.name.toUpperCase()})`;
+              const extraNote = handGameOpt.gameId === 'PIK'
+                ? 'На Игра-пик контра није дозвољена.'
+                : `Вредност из руке је ${handGameOpt.value} (+1 у односу на талон), без откривања талона.`;
+              res = {
+                actionLabel: hgActionLbl,
+                actionTone: 'violet',
+                recommendedActionId: handGameOpt.action,
+                text: `Јака рука без талона (${hgInfo.name}, ~${handGameOpt.sim.avgTricks} шт., пролаз ${handGameOpt.sim.winProb}%): отвори мени „Игра ▾“ и пријави „${handGameOpt.action === 'PRIJAVA_SANS' ? 'Санс' : handGameOpt.action === 'PRIJAVA_BETL' ? 'Бетл' : 'Игра'}“. ${extraNote}`,
+                partnerNote: '',
+                recommendedCardId: null
+              };
             } else {
-              res = { text: `Препорука: „Даље“. По iPREF правилу истините лицитације са 3–4 карте треба A-K, A-Q, A-J или K-Q на челу (или 4 карте уз A и K са стране / још једну добру боју од 4–5 карата), односно било којих 5 карата — немој доводити саиграча у заблуду.`, partnerNote: '', recommendedCardId: null };
+              const activeCount = [0, 1, 2].filter(i => !hand.passedBid[i]).length;
+              const canOpenBorderlineTwo = activeCount === 1 && hand.currentBid === 0 && best.truthful && best.winProb >= 46 && GAME_TYPES[best.gameId].trump;
+              if (best.truthful && (best.winProb >= 52 || canOpenBorderlineTwo)) hand.coachPlannedGame = best.gameId;
+              if (best.truthful && best.winProb >= 52 && canHold(0) && hand.currentBid <= gBest.base) {
+                res = {
+                  actionLabel: `САВЕТ: МОЈЕ (${hand.currentBid})`,
+                  actionTone: 'emerald',
+                  recommendedActionId: 'HOLD',
+                  text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): имаш предност — кликни „Моје (${hand.currentBid})“.`,
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
+              } else if (best.truthful && best.winProb >= 52 && canRaiseRegular(0) && nextRegularBidValue() <= gBest.base) {
+                const nv = nextRegularBidValue();
+                res = {
+                  actionLabel: `САВЕТ: ${nv}`,
+                  actionTone: 'amber',
+                  recommendedActionId: `BID_${nv}`,
+                  text: `Истинита лицитација (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%): лицитирај ${nv}. Правило: никад не прелази вредност боје коју стварно имаш.`,
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
+              } else if (canOpenBorderlineTwo && canRaiseRegular(0)) {
+                res = {
+                  actionLabel: 'САВЕТ: 2',
+                  actionTone: 'amber',
+                  recommendedActionId: 'BID_2',
+                  text: `Оба противника су рекла „Даље“ — са ${gBest.name} (~${best.avgTricks} шт., пролаз ${best.winProb}%) можеш отворити са 2.`,
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
+              } else if (best.truthful && best.winProb >= 52) {
+                res = {
+                  actionLabel: 'САВЕТ: ДАЉЕ',
+                  actionTone: 'neutral',
+                  recommendedActionId: 'PASS',
+                  text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}, ~${best.avgTricks} шт., пролаз ${best.winProb}%), али је лицитација већ прешла њену вредност (${gBest.base}) — немој прелазити своју боју.`,
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
+              } else if (best.truthful) {
+                const goalTxt = best.gameId === 'BETL' ? 'сигуран пролаз без штиха' : 'сигурних 6 штихова';
+                res = {
+                  actionLabel: 'САВЕТ: ДАЉЕ',
+                  actionTone: 'neutral',
+                  recommendedActionId: 'PASS',
+                  text: `Препорука: „Даље“. Имаш истиниту опцију (${gBest.name}), али је укупна рука преслаба/ризична за ${goalTxt} (симулација: ~${best.avgTricks} шт., пролаз ${best.winProb}%).`,
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
+              } else {
+                res = {
+                  actionLabel: 'САВЕТ: ДАЉЕ',
+                  actionTone: 'neutral',
+                  recommendedActionId: 'PASS',
+                  text: `Препорука: „Даље“. По iPREF правилу истините лицитације са 3–4 карте треба A-K, A-Q, A-J или K-Q на челу (или 4 карте уз A и K са стране / још једну добру боју од 4–5 карата), односно било којих 5 карата — немој доводити саиграча у заблуду.`,
+                  partnerNote: '',
+                  recommendedCardId: null
+                };
+              }
             }
           }
         } else if (hand.phase === 'IGRA_SUIT' && hand.turn === 0) {
@@ -4504,12 +4688,33 @@
             .map(s => ({ s, sim: mcSimulateAsDeclarer(myCards, s, false, 30) }))
             .sort((a, b) => b.sim.winProb - a.sim.winProb)[0];
           if (bestOpt) {
-            res = { text: `Избор боје за Игру: препорука је ${SUIT_META[bestOpt.s].name} ${SUIT_META[bestOpt.s].symbol} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%).`, partnerNote: '', recommendedCardId: null };
+            res = {
+              actionLabel: `САВЕТ: ${SUIT_META[bestOpt.s].name.toUpperCase()} ${SUIT_META[bestOpt.s].symbol}`,
+              actionTone: 'violet',
+              recommendedActionId: `IGRA_SUIT_${bestOpt.s}`,
+              text: `Избор боје за Игру: препорука је ${SUIT_META[bestOpt.s].name} ${SUIT_META[bestOpt.s].symbol} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%).`,
+              partnerNote: '',
+              recommendedCardId: null
+            };
           } else if (avail.canSayWeak) {
-            res = { text: 'Немаш јачу истиниту боју од већ пријављене — препорука: „Слабија“.', partnerNote: '', recommendedCardId: null };
+            res = {
+              actionLabel: 'САВЕТ: СЛАБИЈА',
+              actionTone: 'neutral',
+              recommendedActionId: 'IGRA_SUIT_WEAK',
+              text: 'Немаш јачу истиниту боју од већ пријављене — препорука: „Слабија“.',
+              partnerNote: '',
+              recommendedCardId: null
+            };
           } else {
             const fallback = avail.suits[0] || 'KARO';
-            res = { text: `На Пик се не може рећи „Слабија“ — изабери најбољу доступну боју (нпр. ${SUIT_META[fallback].name} ${SUIT_META[fallback].symbol}).`, partnerNote: '', recommendedCardId: null };
+            res = {
+              actionLabel: `САВЕТ: ${SUIT_META[fallback].name.toUpperCase()} ${SUIT_META[fallback].symbol}`,
+              actionTone: 'violet',
+              recommendedActionId: `IGRA_SUIT_${fallback}`,
+              text: `На Пик се не може рећи „Слабија“ — изабери најбољу доступну боју (нпр. ${SUIT_META[fallback].name} ${SUIT_META[fallback].symbol}).`,
+              partnerNote: '',
+              recommendedCardId: null
+            };
           }
         } else if (hand.phase === 'DISCARD' && hand.declarer === 0 && myCards.length === 12) {
           const validGames = GAME_LIST.filter(id => GAME_TYPES[id].base >= hand.currentBid);
@@ -4541,6 +4746,9 @@
                 ? 'чуваш адуте и кечеве, а чистиш слабе/кратке споредне боје да би могао да сечеш'
                 : 'чуваш високе карте и дуге боје за Санс');
             res = {
+              actionLabel: `САВЕТ: ИЗБАЦИ ${discText}`,
+              actionTone: 'emerald',
+              recommendedActionId: 'CONFIRM_DISCARD',
               text: `Одбацивање за ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., пролаз ${bestOpt.sim.winProb}%): избаци ${discText} (означене зелено) — ${why}.`,
               partnerNote: '',
               recommendedCardId: null,
@@ -4563,6 +4771,9 @@
           if (bestOpt) {
             const gInfo = GAME_TYPES[bestOpt.gId];
             res = {
+              actionLabel: `САВЕТ: ОБЈАВИ ${gInfo.name.toUpperCase()}`,
+              actionTone: 'emerald',
+              recommendedActionId: `DECL_${bestOpt.gId}`,
               text: `Објава игре: препорука је ${gInfo.name} (~${bestOpt.sim.avgTricks} шт., процена пролаза ${bestOpt.sim.winProb}%).`,
               partnerNote: '',
               recommendedCardId: null
@@ -4576,24 +4787,58 @@
           const canKontra = Rules.canGiveKontra(hand.gameType, hand.isHandGame);
           if (firstPassed) {
             const sim2 = mcSimulateAsDefender(myCards, hand.gameType, 45, 0, true);
-            let actionRec;
+            const useSam = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
+            let actionRec, actionLabel, actionTone, recActId;
             if (canKontra && hand.gameType !== 'BETL' && sim3.probBreak >= 72 && sim3.avgMyTricks >= 2.6) {
               actionRec = '„Контра (×2)“ (јак основ за пад одигравача)';
+              actionLabel = 'САВЕТ: КОНТРА (×2)';
+              actionTone = 'rose';
+              recActId = 'FOLLOW_KONTRA';
             } else if (hand.isUnrefedPikTalon) {
               actionRec = '„Не пратим“ или „Може“ (без контре се уписује рефе)';
+              actionLabel = 'САВЕТ: МОЖЕ / НЕ ПРАТИМ';
+              actionTone = 'neutral';
+              recActId = 'FOLLOW_PASS';
             } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3) && sim3.probFourCombined >= 52) {
               actionRec = '„Зовем“ (тражиш помоћ партнера за 4 штиха)';
+              actionLabel = 'САВЕТ: ЗОВЕМ';
+              actionTone = 'amber';
+              recActId = 'FOLLOW_ZOVEM';
             } else if (sim2.probTwoTricks >= 66 || sim2.avgMyTricks >= 2.35) {
-              actionRec = '„Сам“';
+              actionRec = useSam ? '„Сам“' : '„Може“';
+              actionLabel = useSam ? 'САВЕТ: САМ' : 'САВЕТ: МОЖЕ';
+              actionTone = 'emerald';
+              recActId = useSam ? 'FOLLOW_SAM' : 'FOLLOW_MOZE';
             } else if (Rules.canUseZovem(hand.isUnrefedPikTalon) && sim3.probFourCombined >= 52) {
               actionRec = '„Зовем“ (тражиш помоћ партнера за 4 штиха)';
+              actionLabel = 'САВЕТ: ЗОВЕМ';
+              actionTone = 'amber';
+              recActId = 'FOLLOW_ZOVEM';
             } else {
               actionRec = '„Не пратим“';
+              actionLabel = 'САВЕТ: НЕ ПРАТИМ';
+              actionTone = 'neutral';
+              recActId = 'FOLLOW_PASS';
             }
-            res = { text: `${rezon.ruleSummary} Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${actionRec}.`, partnerNote: '', recommendedCardId: null };
+            res = {
+              actionLabel,
+              actionTone,
+              recommendedActionId: recActId,
+              text: `${rezon.ruleSummary} Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${actionRec}.`,
+              partnerNote: '',
+              recommendedCardId: null
+            };
           } else {
-            const rec = rezon.hasValidRezon && (sim3.probTwoTricks >= 46 || sim3.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5) ? '„Пратим“' : '„Не пратим“';
-            res = { text: `Резони: ${rezon.ruleSummary} Симулација: ~${sim3.avgMyTricks} шт. (${sim3.probTwoTricks}%). Препорука: ${rec}.`, partnerNote: '', recommendedCardId: null };
+            const doFollow = rezon.hasValidRezon && (sim3.probTwoTricks >= 46 || sim3.avgMyTricks >= 1.75 || rezon.totalRezoni >= 2.5);
+            const rec = doFollow ? '„Пратим“' : '„Не пратим“';
+            res = {
+              actionLabel: doFollow ? 'САВЕТ: ПРАТИМ' : 'САВЕТ: НЕ ПРАТИМ',
+              actionTone: doFollow ? 'emerald' : 'neutral',
+              recommendedActionId: doFollow ? 'FOLLOW_YES' : 'FOLLOW_PASS',
+              text: `Резони: ${rezon.ruleSummary} Симулација: ~${sim3.avgMyTricks} шт. (${sim3.probTwoTricks}%). Препорука: ${rec}.`,
+              partnerNote: '',
+              recommendedCardId: null
+            };
           }
         } else if (hand.phase === 'KONTRA_ROUND' && hand.turn === 0) {
           const sim3 = mcSimulateAsDefender(myCards, hand.gameType, 55, 0, false);
@@ -4603,30 +4848,88 @@
           const sim2 = lone ? mcSimulateAsDefender(myCards, hand.gameType, 45, 0, true) : null;
           if (!canKontra) {
             if (lone) {
-              const rec = (Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3)) ? '„Зовем“' : '„Сам“';
-              res = { text: `На Игра-пик контра није дозвољена. Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${rec}.`, partnerNote: pNote, recommendedCardId: null };
+              const chooseZovem = Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3);
+              const rec = chooseZovem ? '„Зовем“' : '„Сам“';
+              res = {
+                actionLabel: chooseZovem ? 'САВЕТ: ЗОВЕМ' : 'САВЕТ: САМ',
+                actionTone: chooseZovem ? 'amber' : 'emerald',
+                recommendedActionId: chooseZovem ? 'KONTRA_ZOVEM' : 'KONTRA_SAM',
+                text: `На Игра-пик контра није дозвољена. Симулација: сам ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}%. Препорука: ${rec}.`,
+                partnerNote: pNote,
+                recommendedCardId: null
+              };
             } else {
-              res = { text: `На Игра-пик контра није дозвољена. Симулација: ~${sim3.avgMyTricks} шт. (≥2 штиха: ${sim3.probTwoTricks}%). Препорука: „Може“.`, partnerNote: pNote, recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: МОЖЕ',
+                actionTone: 'emerald',
+                recommendedActionId: 'KONTRA_MOZE',
+                text: `На Игра-пик контра није дозвољена. Симулација: ~${sim3.avgMyTricks} шт. (≥2 штиха: ${sim3.probTwoTricks}%). Препорука: „Може“.`,
+                partnerNote: pNote,
+                recommendedCardId: null
+              };
             }
           } else {
             const need = hand.gameType === 'BETL' ? 'пад одигравача' : '5 штихова заједно';
             if (sim3.probBreak >= 72 && (hand.gameType === 'BETL' || sim3.avgMyTricks >= 2.6)) {
-              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Имаш јак основ за Контру (али памти: давалац контре сноси сву одговорност)!`, partnerNote: pNote, recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: КОНТРА (×2)',
+                actionTone: 'rose',
+                recommendedActionId: 'KONTRA_GIVE',
+                text: `Симулација за ${need}: ${sim3.probBreak}%. Имаш јак основ за Контру (али памти: давалац контре сноси сву одговорност)!`,
+                partnerNote: pNote,
+                recommendedCardId: null
+              };
             } else if (hand.isUnrefedPikTalon) {
-              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Пик са талоном без рефеа игра се само на Контру — без контре кликни „Може“ (уписује се рефе).`, partnerNote: pNote, recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: МОЖЕ',
+                actionTone: 'neutral',
+                recommendedActionId: 'KONTRA_MOZE',
+                text: `Симулација за ${need}: ${sim3.probBreak}%. Пик са талоном без рефеа игра се само на Контру — без контре кликни „Може“ (уписује се рефе).`,
+                partnerNote: pNote,
+                recommendedCardId: null
+              };
             } else if (lone && Rules.canUseZovem(hand.isUnrefedPikTalon) && shouldChooseZovemOverSam(sim2, sim3)) {
-              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Сам (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}% — препорука: „Зовем“.`, partnerNote: pNote, recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: ЗОВЕМ',
+                actionTone: 'amber',
+                recommendedActionId: 'KONTRA_ZOVEM',
+                text: `Симулација за ${need}: ${sim3.probBreak}%. Сам (≥2 штиха: ${sim2.probTwoTricks}%), са партнером 4+ шт.: ${sim3.probFourCombined}% — препорука: „Зовем“.`,
+                partnerNote: pNote,
+                recommendedCardId: null
+              };
             } else if (lone) {
-              res = { text: `Сам (2 играча): ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), а за Контру (5 шт. у троје): ${sim3.probBreak}%. Препорука: „Сам“ (или „Зовем“ ако ти треба подршка).`, partnerNote: pNote, recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: САМ',
+                actionTone: 'emerald',
+                recommendedActionId: 'KONTRA_SAM',
+                text: `Сам (2 играча): ~${sim2.avgMyTricks} шт. (≥2 штиха: ${sim2.probTwoTricks}%), а за Контру (5 шт. у троје): ${sim3.probBreak}%. Препорука: „Сам“ (или „Зовем“ ако ти треба подршка).`,
+                partnerNote: pNote,
+                recommendedCardId: null
+              };
             } else {
-              res = { text: `Симулација за ${need}: ${sim3.probBreak}%. Иди сигурно („Може“).`, partnerNote: pNote, recommendedCardId: null };
+              res = {
+                actionLabel: 'САВЕТ: МОЖЕ',
+                actionTone: 'emerald',
+                recommendedActionId: 'KONTRA_MOZE',
+                text: `Симулација за ${need}: ${sim3.probBreak}%. Иди сигурно („Може“).`,
+                partnerNote: pNote,
+                recommendedCardId: null
+              };
             }
           }
         } else if (hand.phase === 'REKONTRA_DECISION' && hand.turn === 0) {
           const excl = (!hand.isHandGame && Array.isArray(hand.discarded)) ? hand.discarded : null;
           const sim = mcSimulateAsDeclarer(myCards, hand.gameType, false, 44, excl);
-          const rec = sim.winProb >= 80 ? '„Реконтра (×4)“' : '„Играмо (×2)“';
-          res = { text: `Симулација пролаза под контром: ${sim.winProb}% (~${sim.avgTricks} шт.). Препорука: ${rec}.`, partnerNote: '', recommendedCardId: null };
+          const doRekontra = sim.winProb >= 80;
+          const rec = doRekontra ? '„Реконтра (×4)“' : '„Играмо (×2)“';
+          res = {
+            actionLabel: doRekontra ? 'САВЕТ: РЕКОНТРА (×4)' : 'САВЕТ: ИГРАМО (×2)',
+            actionTone: doRekontra ? 'rose' : 'neutral',
+            recommendedActionId: doRekontra ? 'REKONTRA_YES' : 'REKONTRA_NO',
+            text: `Симулација пролаза под контром: ${sim.winProb}% (~${sim.avgTricks} шт.). Препорука: ${rec}.`,
+            partnerNote: '',
+            recommendedCardId: null
+          };
         } else if (hand.phase === 'OFFER_RESPONSE' && hand.turn === 0 && hand.offer) {
           let acceptRec = false;
           if (hand.offer.type === 'TRICKS') {
@@ -4636,6 +4939,9 @@
             acceptRec = Rules.evaluateOpenCardsOffer(hand);
           }
           res = {
+            actionLabel: acceptRec ? 'САВЕТ: ПРИХВАТАМ' : 'САВЕТ: ОДБИЈАМ',
+            actionTone: acceptRec ? 'emerald' : 'rose',
+            recommendedActionId: acceptRec ? 'OFFER_ACCEPT' : 'OFFER_REJECT',
             text: `Процена понуде: препорука је ${acceptRec ? '„Прихватам“' : '„Одбијам“ (играј даље)'}.`,
             partnerNote: '',
             recommendedCardId: null
@@ -4822,10 +5128,17 @@
               ruleTip = ruleTip ? `${ruleTip} ${mcTxt}` : mcTxt;
             }
           }
-          res = { text: ruleTip, partnerNote: pNote, recommendedCardId: recCard ? recCard.id : null };
+          res = {
+            actionLabel: recCard ? `САВЕТ: ОДИГРАЈ ${recCard.rank}${SUIT_META[recCard.suit].symbol}` : '',
+            actionTone: 'emerald',
+            recommendedActionId: null,
+            text: ruleTip,
+            partnerNote: pNote,
+            recommendedCardId: recCard ? recCard.id : null
+          };
         } else if (hand.phase === 'PLAYING' && pNote) {
           // Even during bot's turn, show the latest partner tactical explanation in Beginner Mode!
-          res = { text: `Прати игру саиграча:`, partnerNote: pNote, recommendedCardId: null };
+          res = { actionLabel: '', actionTone: 'neutral', recommendedActionId: null, text: `Прати игру саиграча:`, partnerNote: pNote, recommendedCardId: null };
         }
 
         coachCache = { key, value: res };
@@ -5094,8 +5407,25 @@
         // Coach Box
         const advice = getBeginnerAdvice();
         const coachBox = document.getElementById('coach-box');
+        const coachBadge = document.getElementById('coach-action-badge');
         const partnerNoteEl = document.getElementById('coach-partner-note');
         if (advice) {
+          if (coachBadge) {
+            if (advice.actionLabel) {
+              const toneCls = {
+                neutral: 'bg-slate-800 text-slate-100 border-slate-400/60',
+                amber: 'bg-amber-400 text-slate-950 border-amber-200',
+                violet: 'bg-violet-500 text-white border-violet-200',
+                emerald: 'bg-emerald-400 text-slate-950 border-emerald-200',
+                rose: 'bg-rose-500 text-white border-rose-200'
+              }[advice.actionTone || 'neutral'] || 'bg-slate-800 text-slate-100 border-slate-400/60';
+              coachBadge.textContent = advice.actionLabel;
+              coachBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide border shadow-sm ${toneCls}`;
+              coachBadge.classList.remove('hidden');
+            } else {
+              coachBadge.classList.add('hidden');
+            }
+          }
           document.getElementById('coach-text').textContent = advice.text;
           if (advice.partnerNote) {
             partnerNoteEl.textContent = advice.partnerNote;
@@ -5201,11 +5531,11 @@
         }
       }
 
-      function addActionBtn(container, label, cls, onClick) {
+      function addActionBtn(container, label, cls, onClick, isCoachRec = false) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = label;
-        btn.className = `min-h-[44px] sm:min-h-[48px] px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition shadow ${cls}`;
+        btn.className = `min-h-[44px] sm:min-h-[48px] px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition shadow ${cls}${isCoachRec ? ' coach-btn-rec' : ''}`;
         btn.addEventListener('click', onClick);
         container.appendChild(btn);
         return btn;
@@ -5241,10 +5571,13 @@
           return;
         }
 
+        const coachAdv = getBeginnerAdvice();
+        const recAct = coachAdv ? (coachAdv.recommendedActionId || null) : null;
+
         if (hand.phase === 'BIDDING') {
           const topRow = document.createElement('div');
           topRow.className = 'w-full flex items-center justify-between gap-3 sm:gap-6';
-          addActionBtn(topRow, 'Даље', 'min-w-[92px] sm:min-w-[110px] bg-slate-700 hover:bg-slate-600 border border-slate-500/40 text-white', () => handleBidAction(0, 'PASS'));
+          addActionBtn(topRow, 'Даље', 'min-w-[92px] sm:min-w-[110px] bg-slate-700 hover:bg-slate-600 border border-slate-500/40 text-white', () => handleBidAction(0, 'PASS'), recAct === 'PASS');
 
           const rightCluster = document.createElement('div');
           rightCluster.className = 'flex items-center justify-end gap-2.5 sm:gap-3.5 flex-wrap';
@@ -5255,16 +5588,17 @@
           if (!hand.prijavaMode) {
             prompt.textContent = 'Твој ред за лицитацију:';
             if (canHold(0)) {
-              addActionBtn(rightCluster, `Моје (${hand.currentBid})`, 'min-w-[100px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm sm:text-base', () => handleBidAction(0, 'HOLD'));
+              addActionBtn(rightCluster, `Моје (${hand.currentBid})`, 'min-w-[100px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm sm:text-base', () => handleBidAction(0, 'HOLD'), recAct === 'HOLD');
             }
             if (canRaiseRegular(0)) {
               const nv = nextRegularBidValue();
-              addActionBtn(rightCluster, String(nv), 'min-w-[80px] sm:min-w-[96px] bg-amber-500 hover:bg-amber-400 text-slate-950 text-base sm:text-lg font-extrabold', () => handleBidAction(0, 'BID', nv));
+              addActionBtn(rightCluster, String(nv), 'min-w-[80px] sm:min-w-[96px] bg-amber-500 hover:bg-amber-400 text-slate-950 text-base sm:text-lg font-extrabold', () => handleBidAction(0, 'BID', nv), recAct === `BID_${nv}`);
             }
           } else {
             prompt.textContent = 'Пријављена је игра — твоја прва реч:';
           }
 
+          const recIsHandGame = recAct === 'IGRA' || recAct === 'PRIJAVA_BETL' || recAct === 'PRIJAVA_SANS';
           if (canShowHandMenu) {
             const toggleBtn = addActionBtn(
               rightCluster,
@@ -5274,7 +5608,8 @@
                 prijavaMenuOpen = !prijavaMenuOpen;
                 renderActionPanel();
                 applyLanguageToDOM();
-              }
+              },
+              recIsHandGame
             );
             if (typeof toggleBtn.setAttribute === 'function') toggleBtn.setAttribute('aria-expanded', prijavaMenuOpen ? 'true' : 'false');
           } else {
@@ -5294,13 +5629,13 @@
             const grid = document.createElement('div');
             grid.className = 'grid grid-cols-3 gap-2.5 sm:gap-3';
             if (!hand.prijavaMode || hand.prijavaLevel === 1) {
-              addActionBtn(grid, 'Игра', 'w-full px-2 bg-indigo-500 hover:bg-indigo-400 text-white', () => handleBidAction(0, 'IGRA'));
+              addActionBtn(grid, 'Игра', 'w-full px-2 bg-indigo-500 hover:bg-indigo-400 text-white', () => handleBidAction(0, 'IGRA'), recAct === 'IGRA');
             }
             if (!hand.prijavaMode || hand.prijavaLevel < 2) {
-              addActionBtn(grid, 'Бетл', 'w-full px-2 bg-purple-600 hover:bg-purple-500 text-white', () => handleBidAction(0, 'PRIJAVA_BETL'));
+              addActionBtn(grid, 'Бетл', 'w-full px-2 bg-purple-600 hover:bg-purple-500 text-white', () => handleBidAction(0, 'PRIJAVA_BETL'), recAct === 'PRIJAVA_BETL');
             }
             if (!hand.prijavaMode || hand.prijavaLevel < 3) {
-              addActionBtn(grid, 'Санс', 'w-full px-2 bg-fuchsia-600 hover:bg-fuchsia-500 text-white', () => handleBidAction(0, 'PRIJAVA_SANS'));
+              addActionBtn(grid, 'Санс', 'w-full px-2 bg-fuchsia-600 hover:bg-fuchsia-500 text-white', () => handleBidAction(0, 'PRIJAVA_SANS'), recAct === 'PRIJAVA_SANS');
             }
             sub.appendChild(grid);
             btns.appendChild(sub);
@@ -5309,10 +5644,10 @@
           const avail = Rules.getAvailableIgraSuits(hand);
           prompt.textContent = 'Више играча је пријавило игру — изабери строже јачу боју:';
           if (avail.canSayWeak) {
-            addActionBtn(btns, 'Слабија', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleIgraSuitChoice(0, 'WEAK'));
+            addActionBtn(btns, 'Слабија', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleIgraSuitChoice(0, 'WEAK'), recAct === 'IGRA_SUIT_WEAK');
           }
           avail.suits.forEach(s => {
-            addActionBtn(btns, `${SUIT_META[s].name} ${SUIT_META[s].symbol}`, 'bg-indigo-500 hover:bg-indigo-400 text-white', () => handleIgraSuitChoice(0, s));
+            addActionBtn(btns, `${SUIT_META[s].name} ${SUIT_META[s].symbol}`, 'bg-indigo-500 hover:bg-indigo-400 text-white', () => handleIgraSuitChoice(0, s), recAct === `IGRA_SUIT_${s}`);
           });
         } else if (hand.phase === 'TALON_REVEAL') {
           prompt.textContent = 'Добио си лицитацију! Узми талон у руку.';
@@ -5320,34 +5655,34 @@
         } else if (hand.phase === 'DISCARD') {
           const left = 2 - selectedDiscardIds.size;
           prompt.textContent = left > 0 ? `Изабери још ${left === 2 ? '2 карте' : '1 карту'} за затворено одбацивање.` : 'Потврди одбацивање 2 карте.';
-          if (left === 0) addActionBtn(btns, 'Одбаци 2 карте', 'bg-amber-500 hover:bg-amber-400 text-slate-950', humanConfirmDiscard);
+          if (left === 0) addActionBtn(btns, 'Одбаци 2 карте', 'bg-amber-500 hover:bg-amber-400 text-slate-950', humanConfirmDiscard, recAct === 'CONFIRM_DISCARD');
         } else if (hand.phase === 'DECLARE') {
           const minBase = hand.isHandGame ? 2 : hand.currentBid;
           prompt.textContent = hand.isHandGame ? 'Изабери боју за игру (вредност +1):' : `Објави контракт (минимум ${minBase}):`;
           GAME_LIST.filter(id => GAME_TYPES[id].base >= minBase && !(hand.isHandGame && (id === 'BETL' || id === 'SANS'))).forEach(id => {
             const g = GAME_TYPES[id];
             const val = g.base + (hand.isHandGame ? 1 : 0);
-            addActionBtn(btns, `${g.name} (${val})`, 'bg-emerald-600 hover:bg-emerald-500 text-white', () => declareGame(id));
+            addActionBtn(btns, `${g.name} (${val})`, 'bg-emerald-600 hover:bg-emerald-500 text-white', () => declareGame(id), recAct === `DECL_${id}`);
           });
         } else if (hand.phase === 'FOLLOW_STATEMENTS') {
           const firstPassed = hand.callIndex === 1 && !hand.following[hand.callOrder[0]];
           prompt.textContent = `${PLAYERS[hand.declarer]} игра ${GAME_TYPES[hand.gameType].name}. Твоја изјава:`;
           const row = document.createElement('div');
           row.className = 'w-full flex flex-wrap items-center justify-between gap-3';
-          addActionBtn(row, 'Не пратим', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleFollowStatement(0, 'PASS'));
+          addActionBtn(row, 'Не пратим', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleFollowStatement(0, 'PASS'), recAct === 'FOLLOW_PASS');
           const right = document.createElement('div');
           right.className = 'flex flex-wrap items-center justify-end gap-2';
           if (firstPassed) {
             const useSam = Rules.canUseSamLabel(hand.gameType, hand.isUnrefedPikTalon);
-            addActionBtn(right, useSam ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, useSam ? 'SAM' : 'MOZE'));
+            addActionBtn(right, useSam ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, useSam ? 'SAM' : 'MOZE'), recAct === (useSam ? 'FOLLOW_SAM' : 'FOLLOW_MOZE'));
             if (Rules.canUseZovem(hand.isUnrefedPikTalon)) {
-              addActionBtn(right, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleFollowStatement(0, 'ZOVEM'));
+              addActionBtn(right, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleFollowStatement(0, 'ZOVEM'), recAct === 'FOLLOW_ZOVEM');
             }
             if (Rules.canGiveKontra(hand.gameType, hand.isHandGame)) {
-              addActionBtn(right, 'Контра (×2)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleFollowStatement(0, 'KONTRA'));
+              addActionBtn(right, 'Контра (×2)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleFollowStatement(0, 'KONTRA'), recAct === 'FOLLOW_KONTRA');
             }
           } else {
-            addActionBtn(right, 'Пратим', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, 'FOLLOW'));
+            addActionBtn(right, 'Пратим', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleFollowStatement(0, 'FOLLOW'), recAct === 'FOLLOW_YES');
           }
           row.appendChild(right);
           btns.appendChild(row);
@@ -5358,19 +5693,19 @@
           prompt.textContent = hand.isUnrefedPikTalon
             ? 'Пик са талоном (без рефеа): игра се само ако неко да контру.'
             : 'Круг контре:';
-          addActionBtn(btns, lone ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleKontraRoundAction(0, lone ? 'SAM' : 'MOZE'));
+          addActionBtn(btns, lone ? 'Сам' : 'Може', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleKontraRoundAction(0, lone ? 'SAM' : 'MOZE'), recAct === (lone ? 'KONTRA_SAM' : 'KONTRA_MOZE'));
           if (lone && Rules.canUseZovem(hand.isUnrefedPikTalon)) {
-            addActionBtn(btns, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleKontraRoundAction(0, 'ZOVEM'));
+            addActionBtn(btns, 'Зовем', 'bg-amber-500 hover:bg-amber-400 text-slate-950', () => handleKontraRoundAction(0, 'ZOVEM'), recAct === 'KONTRA_ZOVEM');
           }
           if (canKontra) {
-            addActionBtn(btns, 'Контра (×2)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleKontraRoundAction(0, 'KONTRA'));
+            addActionBtn(btns, 'Контра (×2)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleKontraRoundAction(0, 'KONTRA'), recAct === 'KONTRA_GIVE');
           }
         } else if (hand.phase === 'REKONTRA_DECISION') {
           prompt.textContent = `${PLAYERS[hand.kontraGiver]} је дао КОНТРУ! Хоћеш ли реконтру (×4)?`;
           const row = document.createElement('div');
           row.className = 'w-full flex flex-wrap items-center justify-between gap-3';
-          addActionBtn(row, 'Играмо (×2)', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleRekontraDecision(0, false));
-          addActionBtn(row, 'Реконтра (×4)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleRekontraDecision(0, true));
+          addActionBtn(row, 'Играмо (×2)', 'bg-slate-700 hover:bg-slate-600 text-white', () => handleRekontraDecision(0, false), recAct === 'REKONTRA_NO');
+          addActionBtn(row, 'Реконтра (×4)', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleRekontraDecision(0, true), recAct === 'REKONTRA_YES');
           btns.appendChild(row);
         } else if (hand.phase === 'OFFER_RESPONSE') {
           const o = hand.offer;
@@ -5382,8 +5717,8 @@
           prompt.textContent = `${PLAYERS[hand.declarer]} нуди: ${desc}.`;
           const row = document.createElement('div');
           row.className = 'w-full flex flex-wrap items-center justify-between gap-3';
-          addActionBtn(row, 'Одбијам', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleOfferResponse(0, false));
-          addActionBtn(row, 'Прихватам', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleOfferResponse(0, true));
+          addActionBtn(row, 'Одбијам', 'bg-rose-600 hover:bg-rose-500 text-white', () => handleOfferResponse(0, false), recAct === 'OFFER_REJECT');
+          addActionBtn(row, 'Прихватам', 'bg-emerald-500 hover:bg-emerald-400 text-slate-950', () => handleOfferResponse(0, true), recAct === 'OFFER_ACCEPT');
           btns.appendChild(row);
         }
       }
@@ -6303,6 +6638,36 @@
         }
 
         const reps = [
+          [/САВЕТ:\s*САНС \(ИЗ РУКЕ\)/g, 'ADVICE: SANS (HAND)'],
+          [/САВЕТ:\s*БЕТЛ \(ИЗ РУКЕ\)/g, 'ADVICE: BETL (HAND)'],
+          [/САВЕТ:\s*ИГРА \(([^)]+)\)/g, 'ADVICE: HAND GAME ($1)'],
+          [/САВЕТ:\s*МОЈЕ \((\d+)\)/g, 'ADVICE: HOLD ($1)'],
+          [/САВЕТ:\s*ДАЉЕ/g, 'ADVICE: PASS'],
+          [/САВЕТ:\s*СЛАБИЈА/g, 'ADVICE: WEAKER'],
+          [/САВЕТ:\s*ИЗБАЦИ\s+([^\s]+)\s+и\s+([^\s]+)/g, 'ADVICE: DISCARD $1 & $2'],
+          [/САВЕТ:\s*ОБЈАВИ\s+/g, 'ADVICE: DECLARE '],
+          [/САВЕТ:\s*ОДИГРАЈ\s+/g, 'ADVICE: PLAY '],
+          [/САВЕТ:\s*КОНТРА \(×2\)/g, 'ADVICE: KONTRA (×2)'],
+          [/САВЕТ:\s*РЕКОНТРА \(×4\)/g, 'ADVICE: REKONTRA (×4)'],
+          [/САВЕТ:\s*ИГРАМО \(×2\)/g, 'ADVICE: PLAY ON (×2)'],
+          [/САВЕТ:\s*МОЖЕ \/ НЕ ПРАТИМ/g, 'ADVICE: PLAY / PASS'],
+          [/САВЕТ:\s*НЕ ПРАТИМ/g, 'ADVICE: PASS'],
+          [/САВЕТ:\s*ПРАТИМ/g, 'ADVICE: FOLLOW'],
+          [/САВЕТ:\s*ЗОВЕМ/g, 'ADVICE: INVITE'],
+          [/САВЕТ:\s*САМ/g, 'ADVICE: SOLO'],
+          [/САВЕТ:\s*МОЖЕ/g, 'ADVICE: PLAY'],
+          [/САВЕТ:\s*ПРИХВАТАМ/g, 'ADVICE: ACCEPT'],
+          [/САВЕТ:\s*ОДБИЈАМ/g, 'ADVICE: DECLINE'],
+          [/САВЕТ:\s*/g, 'ADVICE: '],
+          [/ПИК/g, 'PIK'],
+          [/КАРО/g, 'KARO'],
+          [/ХЕРЦ/g, 'HERC'],
+          [/ТРЕФ/g, 'TREF'],
+          [/БЕТЛ/g, 'BETL'],
+          [/САНС/g, 'SANS'],
+          [/Јака рука без талона \(([^)]+)\): отвори мени „Игра ▾“ и пријави „([^“]+)“\./g, 'Strong hand without talon ($1): open "Hand ▾" menu and declare "$2".'],
+          [/Вредност из руке је (\d+) \(\+1 у односу на талон\), без откривања талона\./g, 'Hand-game value is $1 (+1 over talon), without revealing the talon.'],
+          [/На Игра-пик контра није дозвољена\./g, 'Kontra is not allowed on Hand-Pik.'],
           [/Рука #(\d+)\s*•\s*Була (\d+)\s*•\s*iPREF правила/g, 'Hand #$1 • Bula $2 • iPREF Rules'],
           [/Штих (\d+)\/10/g, 'Trick $1/10'],
           [/Збир була:\s*(-?\d+)/g, 'Bula Sum: $1'],
