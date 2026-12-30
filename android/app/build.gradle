@@ -1,0 +1,139 @@
+plugins {
+    id 'com.android.application'
+}
+
+def repoRoot = rootProject.projectDir.parentFile
+def vendorDir = file("$projectDir/vendor")
+def generatedWebAssetsDir = layout.buildDirectory.dir("generated/webAssets")
+
+tasks.register("syncWebAssets") {
+    description = "Syncs single-source web files from repo root and bundles offline Three.js + Tailwind for the APK."
+    inputs.file(new File(repoRoot, "index.html"))
+    inputs.file(new File(repoRoot, "preferans-shuffle.js"))
+    inputs.file(new File(repoRoot, "manifest.json"))
+    inputs.dir(new File(repoRoot, "shared"))
+    inputs.dir(new File(repoRoot, "assets"))
+    inputs.dir(new File(repoRoot, "icons"))
+    outputs.dir(generatedWebAssetsDir)
+
+    doLast {
+        vendorDir.mkdirs()
+        def vendorUrls = [
+            "three.module.min.js"   : "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+            "tailwindcss-3.4.17.js" : "https://cdn.tailwindcss.com/3.4.17"
+        ]
+        vendorUrls.each { fname, urlStr ->
+            def target = new File(vendorDir, fname)
+            if (!target.exists() || target.length() < 1024) {
+                logger.lifecycle("Downloading offline vendor asset: ${fname}")
+                def conn = new URL(urlStr).openConnection()
+                conn.setConnectTimeout(15000)
+                conn.setReadTimeout(30000)
+                conn.inputStream.withCloseable { input ->
+                    target.withOutputStream { output ->
+                        output << input
+                    }
+                }
+            }
+        }
+
+        def outDir = generatedWebAssetsDir.get().asFile
+        delete(outDir)
+        outDir.mkdirs()
+
+        copy {
+            from(repoRoot) {
+                include "preferans-shuffle.js"
+                include "manifest.json"
+                include "shared/**"
+                include "assets/**"
+                include "icons/**"
+            }
+            into(outDir)
+        }
+
+        copy {
+            from(vendorDir) {
+                include "three.module.min.js"
+                include "tailwindcss-3.4.17.js"
+            }
+            into(new File(outDir, "vendor"))
+        }
+
+        def html = new File(repoRoot, "index.html").getText("UTF-8")
+        def offlineHtml = html
+            .replace("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "./vendor/three.module.min.js")
+            .replace("https://cdn.tailwindcss.com/3.4.17", "./vendor/tailwindcss-3.4.17.js")
+            .replaceAll(/(?m)^\s*<link[^>]*fonts\.googleapis\.com[^>]*>\s*\r?\n?/, "")
+            .replaceAll(/(?m)^\s*<link[^>]*fonts\.gstatic\.com[^>]*>\s*\r?\n?/, "")
+
+        if (!offlineHtml.contains("./vendor/three.module.min.js") || !offlineHtml.contains("./vendor/tailwindcss-3.4.17.js")) {
+            throw new GradleException("Failed to rewrite CDN scripts to local offline vendor bundles in index.html")
+        }
+        new File(outDir, "index.html").setText(offlineHtml, "UTF-8")
+    }
+}
+
+android {
+    namespace "com.selthofer.srpskipreferans"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.selthofer.srpskipreferans"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0-beta.1"
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += generatedWebAssetsDir
+        }
+    }
+
+    signingConfigs {
+        def ksPath = System.getenv("PREF_KEYSTORE_FILE") ?: (project.findProperty("PREF_KEYSTORE_FILE") ?: "")
+        if (ksPath && file(ksPath).exists()) {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv("PREF_KEYSTORE_PASSWORD") ?: (project.findProperty("PREF_KEYSTORE_PASSWORD") ?: "")
+                keyAlias System.getenv("PREF_KEY_ALIAS") ?: (project.findProperty("PREF_KEY_ALIAS") ?: "preferans")
+                keyPassword System.getenv("PREF_KEY_PASSWORD") ?: (project.findProperty("PREF_KEY_PASSWORD") ?: "")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.findByName("release") ?: signingConfigs.debug
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("syncWebAssets")
+}
+
+dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

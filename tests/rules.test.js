@@ -2586,5 +2586,96 @@ test('Istorija ruku (površna i detaljna): prikaz pada pratioca za nove i istori
   }
 });
 
+test('Android APK omotač: AndroidTTS most (glasovi, govor, stop) i offline syncWebAssets konfiguracija', () => {
+  const androidGradle = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'build.gradle'), 'utf8');
+  const manifestXml = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+  const mainJava = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'com', 'selthofer', 'srpskipreferans', 'MainActivity.java'), 'utf8');
+
+  assert.ok(androidGradle.includes('syncWebAssets'), 'android/app/build.gradle mora imati syncWebAssets zadatak');
+  assert.ok(androidGradle.includes('./vendor/three.module.min.js'), 'android build mora preusmeriti Three.js na lokalni offline vendor');
+  assert.ok(androidGradle.includes('./vendor/tailwindcss-3.4.17.js'), 'android build mora preusmeriti Tailwind na lokalni offline vendor');
+  assert.ok(manifestXml.includes('android.intent.action.TTS_SERVICE'), 'AndroidManifest.xml mora deklarisati TTS_SERVICE query za Android 11+');
+  assert.ok(mainJava.includes('WebViewAssetLoader'), 'MainActivity mora koristiti WebViewAssetLoader za ES module i localStorage');
+  assert.ok(mainJava.includes('"AndroidTTS"'), 'MainActivity mora izložiti AndroidTTS JavascriptInterface');
+
+  // Testiranje AndroidTTS mosta unutar index.html (bez Web Speech API-ja)
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const calls = { speak: [], stop: 0 };
+  const fakeVoices = [
+    { name: 'sr-rs-x-srb-local (offline)', voiceURI: 'sr-rs-x-srb-local', lang: 'sr-RS', default: true },
+    { name: 'hr-hr-x-hrv-local (offline)', voiceURI: 'hr-hr-x-hrv-local', lang: 'hr-HR', default: false },
+    { name: 'bs-ba-x-bos-local (offline)', voiceURI: 'bs-ba-x-bos-local', lang: 'bs-BA', default: false }
+  ];
+  const makeEl = () => ({
+    className: '',
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {}, backgroundImage: '' },
+    dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { return c; }, textContent: '', innerHTML: '', title: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', dataset: {}, style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: {
+      PreferansRules: Rules, addEventListener() {}, innerWidth: 412,
+      location: { protocol: 'https:', hostname: 'appassets.androidplatform.net' },
+      AudioContext: null, webkitAudioContext: null,
+      AndroidTTS: {
+        isReady: () => true,
+        getVoicesJson: () => JSON.stringify(fakeVoices),
+        speak: (text, lang, voiceURI, pitch, rate, interrupt) => {
+          calls.speak.push({ text, lang, voiceURI, pitch, rate, interrupt });
+          return true;
+        },
+        stop: () => { calls.stop++; }
+      }
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t31 = {
+      hasSpeech: () => hasSpeechSupport(),
+      syncVoices: () => syncAvailableVoices(),
+      speak: (seat, txt, opts) => speakPlayerAction(seat, txt, opts),
+      cancel: () => cancelVoiceQueue()
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t31;
+
+  assert.equal(api.hasSpeech(), true, 'hasSpeechSupport mora biti true kada postoji AndroidTTS');
+  assert.equal(api.syncVoices().length, 3, 'syncAvailableVoices mora učitati glasove iz AndroidTTS.getVoicesJson()');
+  assert.equal(typeof sandbox.window.__onAndroidTtsReady, 'function', 'window.__onAndroidTtsReady callback mora postojati');
+
+  const ok = api.speak(1, 'Moje četiri', { force: true, interrupt: true });
+  assert.equal(ok, true, 'speakPlayerAction mora uspeti preko AndroidTTS');
+  assert.equal(calls.speak.length, 1);
+  assert.equal(calls.speak[0].text, 'Moje četiri');
+  assert.equal(calls.speak[0].lang, 'hr-HR');
+  assert.equal(calls.speak[0].voiceURI, 'hr-hr-x-hrv-local');
+  assert.equal(calls.speak[0].interrupt, true);
+
+  api.cancel();
+  assert.equal(calls.stop, 1, 'cancelVoiceQueue mora pozvati AndroidTTS.stop()');
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);

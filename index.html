@@ -1213,12 +1213,26 @@
       let availableVoices = [];
       let speechUnlocked = false;
 
+      function hasAndroidTts() {
+        return typeof window !== 'undefined' && Boolean(window.AndroidTTS && typeof window.AndroidTTS.speak === 'function');
+      }
+
       function hasSpeechSupport() {
-        return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+        return hasAndroidTts() || (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined');
       }
 
       function syncAvailableVoices() {
         if (!hasSpeechSupport()) return [];
+        if (hasAndroidTts()) {
+          try {
+            const raw = typeof window.AndroidTTS.getVoicesJson === 'function' ? window.AndroidTTS.getVoicesJson() : '[]';
+            const list = JSON.parse(raw || '[]');
+            if (Array.isArray(list)) {
+              availableVoices = list;
+            }
+          } catch (e) {}
+          return availableVoices;
+        }
         try {
           const list = window.speechSynthesis.getVoices();
           if (Array.isArray(list)) {
@@ -1238,17 +1252,25 @@
         }
       }
 
+      if (typeof window !== 'undefined') {
+        window.__onAndroidTtsReady = () => {
+          refreshVoices();
+        };
+      }
+
       if (hasSpeechSupport()) {
         // Pri pokretanju samo sinhronizuj listu (DOM prevod još nije inicijalizovan)
         syncAvailableVoices();
-        try {
-          if (typeof window.speechSynthesis.addEventListener === 'function') {
-            window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
-          } else {
-            window.speechSynthesis.onvoiceschanged = refreshVoices;
-          }
-        } catch (e) {}
-        // Chrome na desktopu ponekad asinhrono učita glasove bez ponovnog voiceschanged događaja
+        if (!hasAndroidTts()) {
+          try {
+            if (typeof window.speechSynthesis.addEventListener === 'function') {
+              window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+            } else {
+              window.speechSynthesis.onvoiceschanged = refreshVoices;
+            }
+          } catch (e) {}
+        }
+        // Chrome / Android TTS ponekad asinhrono učita glasove bez ponovnog događaja
         setTimeout(() => {
           if (availableVoices.length === 0) refreshVoices();
         }, 600);
@@ -1259,7 +1281,7 @@
         speechUnlocked = true;
         try {
           refreshVoices();
-          if (typeof window.speechSynthesis.resume === 'function') window.speechSynthesis.resume();
+          if (!hasAndroidTts() && typeof window.speechSynthesis.resume === 'function') window.speechSynthesis.resume();
         } catch (e) {}
       }
 
@@ -1371,6 +1393,10 @@
 
       function cancelVoiceQueue() {
         if (!hasSpeechSupport()) return;
+        if (hasAndroidTts()) {
+          try { if (typeof window.AndroidTTS.stop === 'function') window.AndroidTTS.stop(); } catch (e) {}
+          return;
+        }
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
 
@@ -1381,6 +1407,21 @@
         const resolved = resolvePlayerVoice(seat, opts.overrideChoice || null);
         if (!resolved) return false;
         const finalText = adaptTextForVoiceLang(spokenLatinText, resolved.lang);
+        if (hasAndroidTts()) {
+          try {
+            const voiceId = (resolved.voice && (resolved.voice.voiceURI || resolved.voice.name)) || '';
+            return Boolean(window.AndroidTTS.speak(
+              finalText,
+              resolved.lang || 'sr-RS',
+              voiceId,
+              Number(resolved.pitch || 1.0),
+              Number(resolved.rate || 1.0),
+              Boolean(opts.interrupt)
+            ));
+          } catch (e) {
+            return false;
+          }
+        }
         const sendUtterance = () => {
           try {
             if (typeof window.speechSynthesis.resume === 'function' && window.speechSynthesis.paused) {
@@ -7035,7 +7076,7 @@
           initMatch();
         }
         applyLanguageToDOM();
-        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:' && window.location.hostname !== 'appassets.androidplatform.net') {
           navigator.serviceWorker.register('./sw.js').catch(() => {});
         }
       });
