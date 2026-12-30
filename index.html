@@ -46,18 +46,19 @@
       pointer-events: none;
     }
     :root {
+      --app-vh: 100dvh;
       --card-w: clamp(54px, 16vw, 66px);
-      --card-h: clamp(66px, min(18.5vw, 9.5dvh), 82px);
+      --card-h: clamp(58px, min(17.5vw, calc(var(--app-vh) * 0.088)), 80px);
       --card-pad-y: 3px;
       --card-pad-x: 4px;
       --card-radius: 8px;
-      --card-rank: clamp(13px, 3.6vw, 15px);
-      --card-suit-sm: clamp(11px, 3vw, 13px);
-      --card-suit-lg: clamp(22px, 6vw, 28px);
-      --card-back-w: clamp(19px, 5vw, 23px);
-      --card-back-h: clamp(27px, 7.2vw, 33px);
-      --talon-back-w: clamp(42px, 11.5vw, 50px);
-      --talon-back-h: clamp(58px, 16vw, 70px);
+      --card-rank: clamp(13px, 3.5vw, 15px);
+      --card-suit-sm: clamp(11px, 2.9vw, 13px);
+      --card-suit-lg: clamp(20px, 5.6vw, 27px);
+      --card-back-w: clamp(18px, 4.8vw, 22px);
+      --card-back-h: clamp(25px, 6.8vw, 31px);
+      --talon-back-w: clamp(36px, min(10.5vw, calc(var(--app-vh) * 0.056)), 48px);
+      --talon-back-h: clamp(50px, min(14.5vw, calc(var(--app-vh) * 0.078)), 68px);
     }
     @media (min-width: 640px) {
       :root {
@@ -455,29 +456,37 @@
         min-height: calc(var(--card-h) + 8px) !important;
       }
     }
-    /* Phone single-screen fit (<640px): see both bots, center table/actions, and all 10 cards without vertical scroll */
+    /* Phone single-screen fit (<640px): see both bots, center table/actions, and all 10 cards without vertical scroll (even in Chrome with top+bottom bars) */
+    .app-shell {
+      min-height: var(--app-vh, 100dvh);
+    }
     @media (max-width: 639px) {
+      #workspace-grid:not(.phase-done) {
+        padding: 4px 5px !important;
+      }
       #workspace-grid:not(.mobile-panels-open):not(.phase-done) {
         grid-template-areas: "table" !important;
         gap: 0 !important;
-        padding: 4px 5px !important;
       }
-      #workspace-grid:not(.mobile-panels-open):not(.phase-done) .area-table > .felt-table {
-        min-height: calc(100dvh - var(--header-h, 70px) - 8px) !important;
-        padding: 6px 7px !important;
+      #workspace-grid:not(.phase-done) .area-table > .felt-table {
+        min-height: 0 !important;
+        padding: 5px 6px !important;
         border-width: 3px;
       }
+      #workspace-grid:not(.mobile-panels-open):not(.phase-done) .area-table > .felt-table {
+        min-height: calc(var(--app-vh, 100dvh) - var(--header-h, 70px) - 8px) !important;
+      }
       #workspace-grid .felt-table::before {
-        inset: 5px;
+        inset: 4px;
       }
       #seat-1, #seat-2 {
-        padding: 5px 7px !important;
-        border-radius: 13px !important;
+        padding: 4px 6px !important;
+        border-radius: 12px !important;
       }
       #seat-1 > div:last-child,
       #seat-2 > div:last-child {
-        margin-top: 4px !important;
-        min-height: 30px !important;
+        margin-top: 3px !important;
+        min-height: 27px !important;
       }
       #bot-cards-1, #bot-cards-2 {
         gap: 0 !important;
@@ -487,13 +496,13 @@
         margin-left: -10px !important;
       }
       .center-arena {
-        margin-top: 4px !important;
-        margin-bottom: 4px !important;
-        gap: 5px !important;
+        margin-top: 3px !important;
+        margin-bottom: 3px !important;
+        gap: 4px !important;
       }
       #status-strip {
-        padding: 3px 10px !important;
-        font-size: 11px !important;
+        padding: 2px 9px !important;
+        font-size: 10.5px !important;
         gap: 5px !important;
       }
       #center-board {
@@ -501,52 +510,62 @@
       }
       #center-board > div {
         min-height: 0 !important;
-        gap: 4px !important;
+        gap: 3px !important;
       }
       #bid-history-box {
-        padding: 4px 8px !important;
-        border-radius: 10px !important;
+        padding: 3px 7px !important;
+        border-radius: 9px !important;
       }
       #bid-history-box > div:first-child {
         display: none;
       }
       #coach-box {
-        padding: 6px 9px !important;
-        border-radius: 11px !important;
+        padding: 5px 8px !important;
+        border-radius: 10px !important;
       }
       #coach-box > * + * {
-        margin-top: 3px !important;
+        margin-top: 2px !important;
+      }
+      #coach-box #coach-text {
+        font-size: 11px !important;
+        line-height: 1.25 !important;
+      }
+      #coach-box #coach-action-badge {
+        font-size: 11px !important;
+        padding-top: 1px !important;
+        padding-bottom: 1px !important;
       }
       #action-panel {
-        padding: 7px 9px !important;
-        border-radius: 14px !important;
+        padding: 6px 8px !important;
+        border-radius: 13px !important;
       }
       #action-prompt {
-        margin-bottom: 5px !important;
+        margin-bottom: 4px !important;
+        font-size: 11.5px !important;
       }
       #seat-0 {
-        padding: 6px 7px !important;
-        border-radius: 14px !important;
+        padding: 5px 6px !important;
+        border-radius: 13px !important;
       }
       #seat-0 > div:first-child {
-        margin-bottom: 4px !important;
-        row-gap: 4px !important;
+        margin-bottom: 3px !important;
+        row-gap: 3px !important;
       }
       .player-quick-bar {
         flex-wrap: nowrap !important;
         gap: 4px !important;
-        padding-top: 4px !important;
+        padding-top: 3px !important;
       }
       .player-quick-bar > button {
-        padding: 3px 7px !important;
+        padding: 3px 6px !important;
         font-size: 10.5px !important;
-        line-height: 1.2;
+        line-height: 1.15;
         white-space: nowrap;
       }
       #human-hand {
-        padding-top: 4px !important;
-        padding-bottom: 2px !important;
-        min-height: calc(var(--card-h) * 2 + 10px) !important;
+        padding-top: 3px !important;
+        padding-bottom: 1px !important;
+        min-height: calc(var(--card-h) * 2 + 8px) !important;
       }
     }
     /* Compact laptop/desktop viewport height fit (e.g. 1280x720 / 1366x768) */
@@ -563,7 +582,7 @@
         padding: 0.45rem 0.75rem !important;
       }
       #workspace-grid:not(.phase-done) .area-table > .felt-table {
-        min-height: calc(100dvh - var(--header-h, 54px) - 0.9rem) !important;
+        min-height: calc(var(--app-vh, 100dvh) - var(--header-h, 54px) - 0.9rem) !important;
         padding: 0.5rem 0.85rem !important;
       }
       #workspace-grid:not(.phase-done) #seat-1,
@@ -675,7 +694,7 @@
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="app-shell flex flex-col">
 
   <!-- Top Bar -->
   <header class="bg-slate-950/90 border-b border-emerald-900/60 px-2 sm:px-5 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 sticky top-0 z-40 backdrop-blur">
@@ -5711,14 +5730,25 @@
           displayConfig.showScoreboard = window.innerWidth >= 900;
         }
         const headerEl = document.querySelector('header');
-        const updateHeaderVar = () => {
-          if (headerEl && headerEl.offsetHeight > 0 && document.documentElement && document.documentElement.style && typeof document.documentElement.style.setProperty === 'function') {
+        const updateViewportVars = () => {
+          if (!document.documentElement || !document.documentElement.style || typeof document.documentElement.style.setProperty !== 'function') return;
+          const vvH = (typeof window !== 'undefined' && window.visualViewport && window.visualViewport.height > 0)
+            ? window.visualViewport.height
+            : 0;
+          const winH = (typeof window !== 'undefined' && typeof window.innerHeight === 'number' && window.innerHeight > 0)
+            ? window.innerHeight
+            : 0;
+          const effH = (vvH > 0 && winH > 0) ? Math.min(vvH, winH) : (vvH || winH);
+          if (effH > 0) {
+            document.documentElement.style.setProperty('--app-vh', `${Math.round(effH)}px`);
+          }
+          if (headerEl && headerEl.offsetHeight > 0) {
             document.documentElement.style.setProperty('--header-h', `${headerEl.offsetHeight}px`);
           }
         };
-        updateHeaderVar();
+        updateViewportVars();
         if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(updateHeaderVar);
+          window.requestAnimationFrame(updateViewportVars);
         }
         const ws = document.getElementById('workspace-grid');
         const isOpen = Boolean(displayConfig.showScoreboard);
@@ -6460,6 +6490,10 @@
       document.addEventListener('pointerdown', unlockSpeechOnGesture, { once: true });
       document.addEventListener('keydown', unlockSpeechOnGesture, { once: true });
       window.addEventListener('resize', () => syncScoreboardLayout(false));
+      window.addEventListener('orientationchange', () => setTimeout(() => syncScoreboardLayout(false), 120));
+      if (typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+        window.visualViewport.addEventListener('resize', () => syncScoreboardLayout(false));
+      }
       document.getElementById('btn-rules').addEventListener('click', () => showModal('modal-rules'));
       document.getElementById('btn-close-rules').addEventListener('click', () => hideModal('modal-rules'));
       document.getElementById('btn-ok-rules').addEventListener('click', () => hideModal('modal-rules'));
