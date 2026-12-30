@@ -2677,5 +2677,91 @@ test('Android APK omotač: AndroidTTS most (glasovi, govor, stop) i offline sync
   assert.equal(calls.stop, 1, 'cancelVoiceQueue mora pozvati AndroidTTS.stop()');
 });
 
+test('Auto-sklanjanje licitacije iza dugmeta "📋 Лицитација" na prvu bačenu kartu + popup modal i ENG prevod', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(html.includes('id="btn-bid-history-popup"'), 'Nedostaje dugme #btn-bid-history-popup');
+  assert.ok(html.includes('id="modal-bid-history"'), 'Nedostaje popup modal #modal-bid-history');
+  assert.ok(html.includes('id="btn-ok-bid-history"'), 'Nedostaje dugme "Затвори и настави" u modalu');
+
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const mainScript = scripts[scripts.length - 1][1];
+  const makeEl = () => ({
+    className: '',
+    classList: { add() {}, remove() {}, toggle() { return false; }, contains: () => false },
+    style: { setProperty() {}, backgroundImage: '' },
+    dataset: {}, children: [], options: [],
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null,
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null,
+    appendChild(c) { return c; }, textContent: '', innerHTML: '', title: '', value: '', checked: false
+  });
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, JSON, Number, String, Boolean, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {},
+    PreferansRules: Rules,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {},
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    document: {
+      title: 'Српски Преферанс',
+      documentElement: { lang: 'sr', dataset: {}, style: { setProperty() {} } },
+      body: makeEl(), getElementById: () => makeEl(), querySelector: () => makeEl(),
+      querySelectorAll: () => [], createElement: () => makeEl(),
+      createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}
+    },
+    window: { PreferansRules: Rules, addEventListener() {}, innerWidth: 412, innerHeight: 690, AudioContext: null, webkitAudioContext: null }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  const hook = `
+    globalThis.__t32 = {
+      setHand: (h) => { hand = h; },
+      isCollapsed: () => isBidHistoryAutoCollapsed(),
+      buildHtml: (m) => buildBidHistoryHtml(m),
+      toEng: (s) => cirToEng(s)
+    };
+  `;
+  const lastIifeIdx = mainScript.lastIndexOf('})();');
+  vm.runInContext(mainScript.slice(0, lastIifeIdx) + hook + mainScript.slice(lastIifeIdx), sandbox);
+  const api = sandbox.__t32;
+
+  const baseHand = {
+    phase: 'BIDDING', trickNumber: 1, currentTrick: [],
+    talonRevealed: true, isHandGame: false,
+    originalTalon: [card('KARO', 'K'), card('PIK', 'J')],
+    bidHistory: [{ player: 1, text: '2', type: 'bid' }, { player: 2, text: '3', type: 'bid' }],
+    callHistory: [{ player: 2, text: 'Контракт: Треф ♣', type: 'contract' }, { player: 0, text: 'Пратим', type: 'follow' }]
+  };
+  // 1) Tokom BIDDING i pre prve karte u 1. štihu ostaje inline (nije sklopljeno)
+  api.setHand({ ...baseHand, phase: 'BIDDING' });
+  assert.equal(api.isCollapsed(), false);
+  api.setHand({ ...baseHand, phase: 'PLAYING', trickNumber: 1, currentTrick: [] });
+  assert.equal(api.isCollapsed(), false, 'Pre prve bačene karte u 1. štihu istorija još ostaje vidljiva');
+
+  // 2) Čim se baci prva karta (currentTrick.length > 0) ili od 2. štiha nadalje -> automatski se sklanja iza dugmeta!
+  api.setHand({ ...baseHand, phase: 'PLAYING', trickNumber: 1, currentTrick: [{ player: 2, card: card('HERC', 'Q') }] });
+  assert.equal(api.isCollapsed(), true, 'Čim padne prva karta, licitacija se automatski sklanja iza dugmeta');
+  api.setHand({ ...baseHand, phase: 'PLAYING', trickNumber: 2, currentTrick: [] });
+  assert.equal(api.isCollapsed(), true, 'Od 2. štiha nadalje licitacija ostaje iza dugmeta');
+
+  // 3) Modal HTML sadrži licitaciju, talon i dolazak
+  const modalHtml = api.buildHtml(true);
+  assert.ok(modalHtml.includes('Ток лицитације') && modalHtml.includes('Долазак и контра'), modalHtml);
+  assert.ok(modalHtml.includes('K♦') && modalHtml.includes('J♠'), modalHtml);
+
+  // 4) Svi novi tekstovi imaju čist ENG prevod bez ćirilice
+  for (const s of [
+    '📋 Лицитација',
+    '📋 Историја лицитације и доласка',
+    'Ток лицитације',
+    'Долазак и контра',
+    'Затвори и настави',
+    'Нема записане лицитације за ову руку.'
+  ]) {
+    const eng = api.toEng(s);
+    assert.ok(!/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/.test(eng), `Ostala ćirilica u ENG prevodu za "${s}": ${eng}`);
+  }
+});
+
 console.log(`\nRezultat: ${passed} prošlo, ${failed} palo.\n`);
 if (failed > 0) process.exit(1);
