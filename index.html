@@ -567,6 +567,16 @@
         padding-bottom: 1px !important;
         min-height: calc(var(--card-h) * 2 + 8px) !important;
       }
+      /* Larger cards & talon when Beginner Coach is OFF (uses freed center space for readability) */
+      #workspace-grid.beginner-off {
+        --card-w: clamp(58px, 16.8vw, 70px);
+        --card-h: clamp(68px, min(21vw, calc(var(--app-vh) * 0.116)), 94px);
+        --card-rank: clamp(15px, 4vw, 17px);
+        --card-suit-sm: clamp(12.5px, 3.3vw, 15px);
+        --card-suit-lg: clamp(24px, 6.8vw, 32px);
+        --talon-back-w: clamp(46px, min(13.5vw, calc(var(--app-vh) * 0.074)), 62px);
+        --talon-back-h: clamp(66px, min(19vw, calc(var(--app-vh) * 0.106)), 88px);
+      }
     }
     /* Compact laptop/desktop viewport height fit (e.g. 1280x720 / 1366x768) */
     @media (min-width: 900px) and (max-height: 860px) {
@@ -576,6 +586,12 @@
         --card-back-h: clamp(30px, 4.4dvh, 42px);
         --card-back-w: calc(var(--card-back-h) * 0.70);
         --talon-back-h: clamp(60px, 9.2dvh, 84px);
+        --talon-back-w: calc(var(--talon-back-h) * 0.70);
+      }
+      #workspace-grid.beginner-off {
+        --card-h: clamp(86px, 14.5dvh, 124px);
+        --card-w: calc(var(--card-h) * 0.70);
+        --talon-back-h: clamp(72px, 11.2dvh, 102px);
         --talon-back-w: calc(var(--talon-back-h) * 0.70);
       }
       #workspace-grid:not(.phase-done) {
@@ -5756,6 +5772,7 @@
           ws.classList.toggle('mobile-panels-open', isOpen);
           ws.classList.toggle('table-fullscreen', !isOpen);
           ws.classList.toggle('phase-done', Boolean(hand && hand.phase === 'DONE'));
+          ws.classList.toggle('beginner-off', !soloAssistConfig.beginnerMode);
         }
         const btn = document.getElementById('btn-toggle-score');
         if (btn) {
