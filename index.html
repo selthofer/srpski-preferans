@@ -460,6 +460,20 @@
     .app-shell {
       min-height: var(--app-vh, 100dvh);
     }
+    /* Anchor status strip stably below top bots & center trick/talon smoothly without vertical bouncing between tricks */
+    #workspace-grid:not(.phase-done) .center-arena {
+      justify-content: flex-start;
+    }
+    #workspace-grid:not(.phase-done) #center-board {
+      margin-top: auto;
+      margin-bottom: auto;
+    }
+    #workspace-grid.bid-collapsed:not(.phase-done) #center-board {
+      min-height: calc(var(--card-h) * 1.08 + 26px) !important;
+    }
+    #workspace-grid.bid-collapsed.coach-visible:not(.phase-done) #center-board {
+      min-height: calc(var(--card-h) * 1.02 + 24px) !important;
+    }
     @media (max-width: 639px) {
       #workspace-grid:not(.phase-done) {
         padding: 4px 5px !important;
